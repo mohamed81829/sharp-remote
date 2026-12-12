@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- remote body -->
+    <path
+        android:fillColor="#2B2D31"
+        android:pathData="M44,24 h20 a4,4 0 0 1 4,4 v52 a4,4 0 0 1 -4,4 h-20 a4,4 0 0 1 -4,-4 v-52 a4,4 0 0 1 4,-4 z" />
+
+    <!-- power button -->
+    <path
+        android:fillColor="#E53935"
+        android:pathData="M51,32 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 z" />
+
+    <!-- number keys -->
+    <path
+        android:fillColor="#9A9DA3"
+        android:pathData="M44.5,38 h5 v3 h-5 z M51.5,38 h5 v3 h-5 z M58.5,38 h5 v3 h-5 z
+                          M44.5,43 h5 v3 h-5 z M51.5,43 h5 v3 h-5 z M58.5,43 h5 v3 h-5 z
+                          M44.5,48 h5 v3 h-5 z M51.5,48 h5 v3 h-5 z M58.5,48 h5 v3 h-5 z" />
+
+    <!-- d-pad ring -->
+    <path
+        android:fillColor="#0E0F10"
+        android:strokeColor="#9A9DA3"
+        android:strokeWidth="1"
+        android:pathData="M45,66 a9,9 0 1 0 18,0 a9,9 0 1 0 -18,0 z" />
+
+    <!-- OK button -->
+    <path
+        android:fillColor="#9A9DA3"
+        android:pathData="M50.5,66 a3.5,3.5 0 1 0 7,0 a3.5,3.5 0 1 0 -7,0 z" />
+
+    <!-- vol / ch keys -->
+    <path
+        android:fillColor="#9A9DA3"
+        android:pathData="M44,78 h5 v3 h-5 z M59,78 h5 v3 h-5 z" />
+</vector>
