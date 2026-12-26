@@ -222,7 +222,10 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                     client?.sendKey(cmd.code)
                     if (cmd.repeat > 1) delay(250)
                 }
-                is MuseCommand.Open -> client?.openLink(cmd.url)
+                is MuseCommand.Open -> cmd.urls.forEachIndexed { i, url ->
+                    client?.openLink(url)
+                    if (i < cmd.urls.lastIndex) delay(1500)
+                }
                 is MuseCommand.Sequence -> cmd.keys.forEach { code ->
                     client?.sendKey(code)
                     delay(350)

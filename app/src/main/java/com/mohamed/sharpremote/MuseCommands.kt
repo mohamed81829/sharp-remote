@@ -10,6 +10,8 @@ import android.view.KeyEvent
  *   sharpremote://key/VOLUME_UP?repeat=3   repeat (capped)
  *   sharpremote://open/youtube             fixed app links only
  *   sharpremote://open/netflix
+ *   sharpremote://open/yacine              Yacine TV (known package variants)
+ *   sharpremote://open/tv                  return to live TV
  *   sharpremote://sequence/home,down,down,ok
  *
  * Security: strict allowlist. No arbitrary URLs, no arbitrary key codes,
@@ -17,7 +19,7 @@ import android.view.KeyEvent
  */
 sealed interface MuseCommand {
     data class Key(val code: Int, val repeat: Int = 1) : MuseCommand
-    data class Open(val url: String, val label: String) : MuseCommand
+    data class Open(val urls: List<String>, val label: String) : MuseCommand
     data class Sequence(val keys: List<Int>) : MuseCommand
 }
 
@@ -41,6 +43,8 @@ object MuseCommands {
         "CHANNEL_UP" to KeyEvent.KEYCODE_CHANNEL_UP,
         "CHANNEL_DOWN" to KeyEvent.KEYCODE_CHANNEL_DOWN,
         "SOURCE" to KeyEvent.KEYCODE_TV_INPUT,
+        "TV" to KeyEvent.KEYCODE_TV,
+        "LIVE_TV" to KeyEvent.KEYCODE_TV,
         "INPUT" to KeyEvent.KEYCODE_TV_INPUT,
         "MENU" to KeyEvent.KEYCODE_MENU,
         "SETTINGS" to KeyEvent.KEYCODE_SETTINGS,
@@ -73,9 +77,24 @@ object MuseCommands {
         "9" to KeyEvent.KEYCODE_9
     )
 
-    private val APPS: Map<String, Pair<String, String>> = mapOf(
-        "youtube" to ("https://www.youtube.com" to "YouTube"),
-        "netflix" to ("https://www.netflix.com/title" to "Netflix")
+    // Yacine TV has no single canonical package: several unrelated builds use
+    // the name. Try known package variants as launcher intents (a missing
+    // package is a no-op on the TV, unlike market:// which opens Play Store).
+    // Most likely smart-TV variant last so it wins if several are installed.
+    private fun launchIntent(pkg: String): String =
+        "intent:#Intent;action=android.intent.action.MAIN;" +
+            "category=android.intent.category.LAUNCHER;package=$pkg;end"
+
+    private val APPS: Map<String, Pair<List<String>, String>> = mapOf(
+        "youtube" to (listOf("https://www.youtube.com") to "YouTube"),
+        "netflix" to (listOf("https://www.netflix.com/title") to "Netflix"),
+        "yacine" to (listOf(
+            "com.nilesattv.tilfazarab",
+            "com.yacinetv.marouaneai",
+            "com.yacinetvapps.sportlive",
+            "com.yacinetv.app",
+            "com.yacine.tv.smart"
+        ).map(::launchIntent) to "Yacine TV")
     )
 
     /** Returns null for anything not on the allowlist. */
@@ -93,9 +112,12 @@ object MuseCommands {
                     .coerceIn(1, MAX_REPEAT)
                 MuseCommand.Key(code, repeat)
             }
-            "open" -> {
-                val (url, label) = APPS[arg.lowercase()] ?: return null
-                MuseCommand.Open(url, label)
+            "open" -> when (arg.lowercase()) {
+                "tv", "livetv", "live_tv" -> MuseCommand.Key(KeyEvent.KEYCODE_TV)
+                else -> {
+                    val (urls, label) = APPS[arg.lowercase()] ?: return null
+                    MuseCommand.Open(urls, label)
+                }
             }
             "sequence" -> {
                 val names = arg.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }
