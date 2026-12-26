@@ -11,6 +11,7 @@ import android.view.KeyEvent
  *   sharpremote://open/youtube             fixed app links only
  *   sharpremote://open/netflix
  *   sharpremote://open/yacine              Yacine TV (known package variants)
+ *   sharpremote://open/<app>               any app on the TV, see APPS below
  *   sharpremote://open/tv                  return to live TV
  *   sharpremote://sequence/home,down,down,ok
  *
@@ -85,16 +86,91 @@ object MuseCommands {
         "intent:#Intent;action=android.intent.action.MAIN;" +
             "category=android.intent.category.LAUNCHER;package=$pkg;end"
 
+    // All apps visible on Mohamed's TV (photo 2026-12-26). Where an app has
+    // several known package variants (sideloaded / vendor builds), try them
+    // as launcher intents, most likely last so it wins if several installed.
+    // A missing package is a no-op on the TV.
+    private fun app(label: String, vararg pkgs: String): Pair<List<String>, String> =
+        pkgs.map(::launchIntent) to label
+
     private val APPS: Map<String, Pair<List<String>, String>> = mapOf(
-        "youtube" to (listOf("https://www.youtube.com") to "YouTube"),
-        "netflix" to (listOf("https://www.netflix.com/title") to "Netflix"),
-        "yacine" to (listOf(
+        "youtube" to app("YouTube", "com.google.android.youtube", "com.google.android.youtube.tv"),
+        "media" to app("Media", "com.tianci.localmedia", "com.mediatek.wwtv.mediaplayer"),
+        "ostora" to app(
+            "الأسطورة",
+            "alostoratv.eg", "ostora001.app", "com.tv.ostora",
+            "com.osstoratv.artoro", "com.t4w.ostora516"
+        ),
+        "prime" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
+        "primevideo" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
+        "netflix" to app("Netflix", "com.netflix.ninja"),
+        "playgames" to app("Google Play Games", "com.google.android.play.games"),
+        "games" to app("Google Play Games", "com.google.android.play.games"),
+        "rcupgrade" to app("RC Upgrade", "com.airoha.ble.ota"),
+        "demonow" to app(
+            "Demo Now",
+            "fusion.android.tv.demo", "com.coocaa.demonow.lightining",
+            "com.smartdevice.common.demonow"
+        ),
+        "demo" to app(
+            "Demo Now",
+            "fusion.android.tv.demo", "com.coocaa.demonow.lightining",
+            "com.smartdevice.common.demonow"
+        ),
+        "emanual" to app(
+            "E-Manual",
+            "umc.com.emanual", "com.mtc.emanual",
+            "jp.co.sharp.av.android.emanual", "com.Smartdevice.emanual"
+        ),
+        "manual" to app(
+            "E-Manual",
+            "umc.com.emanual", "com.mtc.emanual",
+            "jp.co.sharp.av.android.emanual", "com.Smartdevice.emanual"
+        ),
+        "youtubemusic" to app(
+            "YouTube Music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube.tvmusic"
+        ),
+        "ytmusic" to app(
+            "YouTube Music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube.tvmusic"
+        ),
+        "movies" to app("Google Play Movies & TV", "com.google.android.videos"),
+        "playmovies" to app("Google Play Movies & TV", "com.google.android.videos"),
+        "xplore" to app("X-plore", "com.lonelycatgames.Xplore"),
+        "airscreen" to app("AirScreen", "com.ionitech.airscreen"),
+        "anydesk" to app("AnyDesk", "com.anydesk.anydeskandroid"),
+        "playstore" to app("Google Play Store", "com.android.vending"),
+        "store" to app("Google Play Store", "com.android.vending"),
+        "browser" to app(
+            "المتصفح",
+            "com.internet.tvbrowser", "com.phlox.tvwebbrowser", "com.qjy.browser"
+        ),
+        "sendfiles" to app("Send Files to TV", "com.yablio.sendfilestotv"),
+        "yacine" to app(
+            "Yacine TV",
             "com.nilesattv.tilfazarab",
             "com.yacinetv.marouaneai",
             "com.yacinetvapps.sportlive",
             "com.yacinetv.app",
             "com.yacine.tv.smart"
-        ).map(::launchIntent) to "Yacine TV")
+        ),
+        "smarters" to app(
+            "IPTV Smarters Player",
+            "com.smarterspro.smartersprotv",
+            "com.nst.smartersplayer",
+            "com.nst.iptvsmarterstvbox"
+        ),
+        "iptv" to app(
+            "IPTV Smarters Player",
+            "com.smarterspro.smartersprotv",
+            "com.nst.smartersplayer",
+            "com.nst.iptvsmarterstvbox"
+        ),
+        // Red play tile next to Yacine: most likely Url Video Player
+        // (same t4w family as الأسطورة, its usual companion player).
+        "urlplayer" to app("Url Video Player", "info.t4w.vp"),
+        "player" to app("Url Video Player", "info.t4w.vp")
     )
 
     /** Returns null for anything not on the allowlist. */
