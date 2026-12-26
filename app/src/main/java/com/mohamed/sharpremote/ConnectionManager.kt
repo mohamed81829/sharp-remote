@@ -1,0 +1,293 @@
+package com.mohamed.sharpremote
+
+import android.content.Context
+import com.mohamed.sharpremote.tv.CertStore
+import com.mohamed.sharpremote.tv.LinkState
+import com.mohamed.sharpremote.tv.RemoteClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * App-scoped owner of the single TV connection.
+ *
+ * Why this exists: deep-link commands used to open MainActivity, and with
+ * singleTop a background task got a *second* activity + ViewModel, whose
+ * init opened a *second* RemoteClient to the TV. Android TV Remote serves
+ * one client, so the two connections kicked each other and commands were
+ * lost ("opening the remote loses the connection").
+ *
+ * Now commands arrive through a no-UI CommandActivity and land here. There
+ * is exactly one client no matter how often activities come and go, a lost
+ * socket reconnects automatically with backoff, and commands queue until
+ * the link is READY (with an expiry so a stale POWER never fires late).
+ */
+object ConnectionManager {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Any()
+    private val runMutex = Mutex()
+
+    private lateinit var appContext: Context
+    private val store: CertStore by lazy { CertStore(appContext) }
+    private val prefs by lazy {
+        appContext.getSharedPreferences("remote", Context.MODE_PRIVATE)
+    }
+
+    private val _link = MutableStateFlow(LinkState.IDLE)
+    val link: StateFlow<LinkState> = _link.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    @Volatile private var host: String? = null
+    @Volatile private var client: RemoteClient? = null
+    @Volatile private var generation = 0
+    @Volatile private var userStopped = true
+    private var reconnectJob: Job? = null
+    private var attempt = 0
+
+    private data class Queued(val cmd: MuseCommand, val expiresAt: Long)
+    private val queue = ArrayDeque<Queued>()
+
+    fun init(context: Context) {
+        synchronized(lock) {
+            if (::appContext.isInitialized) return
+            appContext = context.applicationContext
+            host = prefs.getString("host", null)
+        }
+    }
+
+    fun savedHost(): String? {
+        if (!::appContext.isInitialized) return null
+        return host ?: prefs.getString("host", null).also { host = it }
+    }
+
+    /** After successful pairing: remember the TV and connect right away. */
+    fun setHostAndConnect(newHost: String) {
+        synchronized(lock) {
+            host = newHost
+            prefs.edit().putString("host", newHost).apply()
+            userStopped = false
+            attempt = 0
+        }
+        forceReconnect()
+    }
+
+    /** Connect if not already connecting/ready. Safe to call repeatedly. */
+    fun ensureConnected() {
+        val h = host ?: savedHost() ?: return
+        synchronized(lock) {
+            userStopped = false
+            if (_link.value == LinkState.READY || _link.value == LinkState.CONNECTING) return
+            reconnectJob?.cancel()
+            reconnectJob = null
+        }
+        startClient(h)
+    }
+
+    /** User explicitly left the remote screen / started pairing elsewhere. */
+    fun stop() {
+        synchronized(lock) {
+            userStopped = true
+            reconnectJob?.cancel()
+            reconnectJob = null
+            generation++
+            client?.close()
+            client = null
+            queue.clear()
+            _link.value = LinkState.IDLE
+            _message.value = null
+        }
+    }
+
+    private fun forceReconnect() {
+        val h = host ?: return
+        synchronized(lock) {
+            reconnectJob?.cancel()
+            reconnectJob = null
+            generation++
+            client?.close()
+            client = null
+            _link.value = LinkState.IDLE
+        }
+        startClient(h)
+    }
+
+    private fun startClient(h: String) {
+        val gen: Int
+        synchronized(lock) {
+            if (_link.value == LinkState.READY || _link.value == LinkState.CONNECTING) return
+            client?.close()
+            client = null
+            gen = ++generation
+            _link.value = LinkState.CONNECTING
+            _message.value = null
+        }
+        scope.launch {
+            val c = RemoteClient(store) { state, msg -> onClientState(gen, state, msg) }
+            synchronized(lock) {
+                if (gen != generation) {
+                    c.close()
+                    return@launch
+                }
+                client = c
+            }
+            c.run(h)
+            synchronized(lock) {
+                if (gen == generation && client === c) client = null
+            }
+        }
+    }
+
+    private fun onClientState(gen: Int, state: LinkState, msg: String?) {
+        synchronized(lock) {
+            if (gen != generation) return
+            _link.value = state
+            if (msg != null) _message.value = msg
+            when (state) {
+                LinkState.READY -> {
+                    attempt = 0
+                    reconnectJob?.cancel()
+                    reconnectJob = null
+                    _message.value = null
+                }
+                LinkState.CLOSED, LinkState.FAILED -> scheduleReconnectLocked()
+                else -> Unit // NEEDS_PAIRING: wait for the user, never loop
+            }
+        }
+        if (state == LinkState.READY) flushQueue()
+    }
+
+    /** Caller must hold [lock]. Backoff 1s, 2s, 4s … capped at 30s. */
+    private fun scheduleReconnectLocked() {
+        if (userStopped || host == null) return
+        if (reconnectJob?.isActive == true) return
+        val waitMs = minOf(30_000L, 1_000L shl minOf(attempt, 5))
+        attempt++
+        reconnectJob = scope.launch {
+            delay(waitMs)
+            synchronized(lock) { reconnectJob = null }
+            if (!userStopped) ensureConnected()
+        }
+    }
+
+    // ---------- commands ----------
+    fun executeCommand(cmd: MuseCommand) {
+        if (savedHost() == null) {
+            _notice.value = "أمر Muse وصل، بس الشاشة لسه مش مربوطة. اربطها الأول."
+            return
+        }
+        if (_link.value == LinkState.READY && client?.isReady() == true) {
+            runCommand(cmd)
+        } else {
+            enqueue(cmd)
+            _notice.value = MuseCommands.describe(cmd) + " — بيتصل بالشاشة…"
+            ensureConnected()
+        }
+    }
+
+    fun rejectCommand() {
+        _notice.value = "أمر غير معروف — اترفض."
+    }
+
+    private fun enqueue(cmd: MuseCommand) {
+        synchronized(lock) {
+            while (queue.size >= MAX_QUEUED) queue.removeFirst()
+            queue.addLast(Queued(cmd, System.currentTimeMillis() + QUEUE_TTL_MS))
+        }
+    }
+
+    private fun flushQueue() {
+        while (true) {
+            val next = synchronized(lock) {
+                var q: Queued? = null
+                while (queue.isNotEmpty()) {
+                    val head = queue.removeFirst()
+                    if (head.expiresAt >= System.currentTimeMillis()) {
+                        q = head
+                        break
+                    } // expired: drop it, a late command is worse than none
+                }
+                q
+            } ?: return
+            runCommand(next.cmd)
+        }
+    }
+
+    private fun ready(): Boolean =
+        _link.value == LinkState.READY && client?.isReady() == true
+
+    /**
+     * Runs one command, serialized. If the link drops mid-command, the
+     * remaining part is re-queued and executed after reconnect instead of
+     * being silently lost.
+     */
+    private fun runCommand(cmd: MuseCommand) {
+        _notice.value = MuseCommands.describe(cmd)
+        scope.launch {
+            runMutex.withLock {
+                when (cmd) {
+                    is MuseCommand.Key -> {
+                        var remaining = cmd.repeat
+                        while (remaining > 0) {
+                            if (!ready()) {
+                                enqueue(MuseCommand.Key(cmd.code, remaining))
+                                ensureConnected()
+                                return@withLock
+                            }
+                            client?.sendKey(cmd.code)
+                            remaining--
+                            if (remaining > 0) delay(250)
+                        }
+                    }
+                    is MuseCommand.Open -> {
+                        for ((i, url) in cmd.urls.withIndex()) {
+                            if (!ready()) {
+                                enqueue(MuseCommand.Open(cmd.urls.drop(i), cmd.label))
+                                ensureConnected()
+                                return@withLock
+                            }
+                            client?.openLink(url)
+                            if (i < cmd.urls.lastIndex) delay(1500)
+                        }
+                    }
+                    is MuseCommand.Sequence -> {
+                        for ((i, code) in cmd.keys.withIndex()) {
+                            if (!ready()) {
+                                enqueue(MuseCommand.Sequence(cmd.keys.drop(i)))
+                                ensureConnected()
+                                return@withLock
+                            }
+                            client?.sendKey(code)
+                            delay(350)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- manual remote presses (not queued: a late manual press
+    // would surprise; just make sure we are reconnecting) ----------
+    fun sendKeyNow(code: Int) {
+        if (ready()) client?.sendKey(code) else ensureConnected()
+    }
+
+    fun openLinkNow(url: String) {
+        if (ready()) client?.openLink(url) else ensureConnected()
+    }
+
+    private const val MAX_QUEUED = 10
+    private const val QUEUE_TTL_MS = 30_000L
+}

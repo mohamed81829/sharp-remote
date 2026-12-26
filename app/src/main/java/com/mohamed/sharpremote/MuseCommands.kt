@@ -99,10 +99,20 @@ object MuseCommands {
         "ostora" to app(
             "الأسطورة",
             "alostoratv.eg", "ostora001.app", "com.tv.ostora",
-            "com.osstoratv.artoro", "com.t4w.ostora516"
+            "com.osstoratv.artoro", "com.ostoratv.com", "com.t4w.ostora516"
+        ),
+        "alostora" to app(
+            "الأسطورة",
+            "alostoratv.eg", "ostora001.app", "com.tv.ostora",
+            "com.osstoratv.artoro", "com.ostoratv.com", "com.t4w.ostora516"
         ),
         "prime" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
         "primevideo" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
+        "amazon" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
+        // Teal favorites tile with a white play mark: Shahid. The Android TV
+        // build uses net.mbc.shahidTV; keep the mobile package as a fallback
+        // and put the TV package last so it wins if both are installed.
+        "shahid" to app("شاهد", "net.mbc.shahid", "net.mbc.shahidTV"),
         "netflix" to app("Netflix", "com.netflix.ninja"),
         "playgames" to app("Google Play Games", "com.google.android.play.games"),
         "games" to app("Google Play Games", "com.google.android.play.games"),
