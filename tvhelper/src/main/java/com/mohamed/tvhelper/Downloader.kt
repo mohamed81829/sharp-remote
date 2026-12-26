@@ -18,9 +18,16 @@ object Downloader {
 
     @Volatile var lastDownloadId: Long = -1L
     @Volatile var lastFileName: String = ""
+    @Volatile var expectedSha256: String = ""
+    @Volatile var shaVerified: Boolean = false
 
-    fun start(context: Context, rawUrl: String): Pair<Boolean, String> {
-        if (!HelperCore.isAllowedUrl(rawUrl)) return false to "download host not allowlisted"
+    fun start(context: Context, rawUrl: String, sha256: String = ""): Pair<Boolean, String> {
+        if (!HelperCore.isOfficialApkUrl(rawUrl)) {
+            return false to "download host not official/allowlisted"
+        }
+        if (sha256.isNotEmpty() && !sha256.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+            return false to "bad sha256"
+        }
         val uri = Uri.parse(rawUrl)
         val fileName = uri.lastPathSegment?.takeIf { it.endsWith(".apk", ignoreCase = true) }
             ?: return false to "download url must end with .apk"
@@ -36,7 +43,10 @@ object Downloader {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             lastDownloadId = dm.enqueue(request)
             lastFileName = fileName
-            true to "downloading $fileName to Downloads"
+            expectedSha256 = sha256.lowercase()
+            shaVerified = false
+            true to "downloading $fileName to Downloads" +
+                if (sha256.isNotEmpty()) " (sha256 will be verified)" else ""
         } catch (e: Exception) {
             false to "download failed to start: ${e.message}"
         }
@@ -45,6 +55,8 @@ object Downloader {
     /** Status of the last download, for GET /result and /info. */
     fun status(context: Context): JSONObject {
         val out = JSONObject().put("file", lastFileName).put("id", lastDownloadId)
+            .put("expectedSha256", expectedSha256).put("shaVerified", shaVerified)
+            .put("canInstall", context.packageManager.canRequestPackageInstalls())
         if (lastDownloadId < 0) return out.put("state", "none")
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         var cursor: Cursor? = null
@@ -82,6 +94,38 @@ object Downloader {
         return out
     }
 
+    /** Re-open the install prompt for the last verified download. */
+    fun installLast(context: Context): Pair<Boolean, String> {
+        if (lastDownloadId < 0) return false to "no download yet"
+        val state = status(context).optString("state")
+        if (state != "complete") return false to "download not complete: $state"
+        if (expectedSha256.isNotEmpty() && !shaVerified) {
+            // Verify now in case the completion broadcast was missed.
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val uri = dm.getUriForDownloadedFile(lastDownloadId)
+                ?: return false to "downloaded file uri missing"
+            shaVerified = sha256Of(context, uri).equals(expectedSha256, ignoreCase = true)
+            if (!shaVerified) return false to "SHA-256 mismatch; install blocked"
+        }
+        promptInstall(context, lastDownloadId)
+        return true to "install prompt opened for $lastFileName; confirm on TV"
+    }
+
+    fun sha256Of(context: Context, uri: Uri): String = try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) {
+        ""
+    }
+
     /**
      * Called when DownloadManager reports completion: open the system
      * installer for the downloaded APK. Mohamed taps Install himself.
@@ -92,6 +136,19 @@ object Downloader {
         val uri: Uri = dm.getUriForDownloadedFile(downloadId) ?: run {
             ResultStore.record(false, "download", "downloaded file uri missing")
             return
+        }
+        if (expectedSha256.isNotEmpty()) {
+            val actual = sha256Of(context, uri)
+            shaVerified = actual.equals(expectedSha256, ignoreCase = true)
+            if (!shaVerified) {
+                ResultStore.record(
+                    false, "download",
+                    "SHA-256 mismatch for $lastFileName; install blocked"
+                )
+                return
+            }
+        } else {
+            shaVerified = true
         }
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")

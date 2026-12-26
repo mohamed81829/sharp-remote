@@ -40,6 +40,12 @@
 - `sharpremote://play/<pkg|query>` — فتح صفحة تطبيق في Google Play على الشاشة أو البحث فيه (التثبيت بتأكيد محمد من المتجر)
 - `sharpremote://url/<encoded https url>` — فتح رابط في متصفح الشاشة (نطاقات مسموحة فقط: GitHub وGoogle وYouTube وNetflix وشاهد وPrime)
 - `sharpremote://download/<encoded url>` — تنزيل ملف APK من نطاق مسموح لمجلد Downloads على الشاشة، وبعد ما يخلص بيفتح شاشة التثبيت ومحمد يؤكد بنفسه (مفيش تثبيت صامت)
+- `sharpremote://browse/<encoded url>` — نفس `url`
+- `sharpremote://search/<query>` و`sharpremote://details/<pkg>` — بحث/صفحة تطبيق في Play (Play الأول دايمًا)
+- `sharpremote://sources` — شاشة السماح بالتثبيت من مصادر غير معروفة للمساعد (محمد يفعّلها بنفسه)
+- `sharpremote://check` — حالة المساعد: صلاحية التثبيت، حالة التنزيل، تحقق SHA
+- `sharpremote://install` — إعادة فتح شاشة تثبيت آخر برنامج متنزّل بعد التحقق
+- تنزيل APK من مصادر رسمية بس (GitHub/Google) وممكن يتبعت معاه `|<sha256>` بعد الرابط للتحقق قبل التثبيت
 - `sharpremote://helper/<token>` — حفظ توكن مساعد الشاشة (بيظهر على شاشة المساعد في التلفزيون) عشان الريموت يعرف نتيجة كل أمر
 - `sharpremote://sequence/home,down,down,ok` — سلسلة أزرار (الحد الأقصى 20)
 
@@ -48,7 +54,7 @@
 المساعد بيشتغل خدمة HTTP على الشاشة (منفذ 8765) عشان النتائج تبقى حقيقية مش تخمين:
 `GET /ping` من غير توكن، وبالتوكن (هيدر `X-Token`): `GET /info` (الموديل والتخزين)،
 `GET /apps` (كل التطبيقات بأسمائها وحزمها)، `GET /result` (نتيجة آخر أمر وحالة التنزيل)،
-و`GET/POST /command` بأنواع: start/app/label/pkg/settings/url/play/download.
+و`GET /check`، و`GET/POST /command` بأنواع: start/app/label/pkg/settings/browse/search/details/sources/download/check/install (مع `sha256` اختياري للتنزيل).
 التوكن بيظهر في شاشة «مساعد الشاشة» على التلفزيون. الخدمة للشبكة البيتية بس —
 متعملش لها Port Forwarding من الراوتر.
 
@@ -60,4 +66,4 @@
 التطبيق كله: لو وقع بيرجع لوحده تلقائيًا، والأوامر اللي وصلت أثناء القطع بتتنفذ
 بعد الرجوع (الأمر اللي عدى عليه 30 ثانية بيتلغي عشان مينفذش متأخر).
 
-الإصدار الحالي: ريموت 1.7 + مساعد الشاشة 1.1
+الإصدار الحالي: ريموت 1.8 + مساعد الشاشة 1.2

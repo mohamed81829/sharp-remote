@@ -44,6 +44,12 @@
                 <data android:scheme="sharpremote" android:host="url" />
                 <data android:scheme="sharpremote" android:host="download" />
                 <data android:scheme="sharpremote" android:host="helper" />
+                <data android:scheme="sharpremote" android:host="browse" />
+                <data android:scheme="sharpremote" android:host="search" />
+                <data android:scheme="sharpremote" android:host="details" />
+                <data android:scheme="sharpremote" android:host="sources" />
+                <data android:scheme="sharpremote" android:host="check" />
+                <data android:scheme="sharpremote" android:host="install" />
             </intent-filter>
         </activity>
     </application>

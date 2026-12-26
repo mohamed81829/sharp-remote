@@ -12,7 +12,15 @@ import android.widget.Toast
  *   tvhelper://settings/<section>  allowlisted settings section
  *   tvhelper://play/<pkg|query>    Play Store page or search
  *   tvhelper://url/<encoded url>   allowlisted https url in TV browser
- *   tvhelper://download/<encoded>  download .apk, install prompt on finish
+ *   tvhelper://download/<encoded>  download official .apk (optional
+ *                                  |sha256hex suffix), verified, then
+ *                                  install prompt on finish
+ *   tvhelper://browse/<encoded>    allowlisted https url in TV browser
+ *   tvhelper://search/<query>      Play Store search (Play first)
+ *   tvhelper://details/<pkg>       Play Store app page
+ *   tvhelper://sources             unknown-sources permission screen
+ *   tvhelper://check               record install/download/SHA state
+ *   tvhelper://install             re-open install prompt for last download
  * Outcomes are recorded for GET /result; a toast shows failures on the TV.
  */
 class OpenActivity : Activity() {
@@ -27,19 +35,25 @@ class OpenActivity : Activity() {
             "openlabel" -> "label"
             "settings" -> "settings"
             "play" -> "play"
-            "url" -> "url"
+            "search" -> "search"
+            "details" -> "details"
+            "url", "browse" -> "browse"
             "download" -> "download"
+            "sources" -> "sources"
+            "check" -> "check"
+            "install" -> "install"
             else -> ""
         }
-        val decoded = if (type == "url" || type == "download" || type == "label" || type == "play") {
+        val decoded = if (type in setOf("browse", "download", "label", "play", "search", "details")) {
             Uri.decode(arg)
         } else arg
-        val (ok, detail) = if (type.isEmpty() || decoded.isEmpty()) {
+        val argOptional = type in setOf("sources", "check", "install")
+        val (ok, detail) = if (type.isEmpty() || (decoded.isEmpty() && !argOptional)) {
             false to "unknown helper link"
         } else {
             HelperCore.execute(this, type, decoded)
         }
-        if (!ok) {
+        if (!ok || type == "check") {
             Toast.makeText(this, "مساعد الشاشة: $detail", Toast.LENGTH_LONG).show()
         }
         finish()

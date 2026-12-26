@@ -35,12 +35,15 @@ import kotlin.concurrent.thread
  *   GET  /info                     -> model, Android, storage, download
  *   GET  /apps                     -> [{label, package, activity}]
  *   GET  /result                   -> last command outcome + download state
+ *   GET  /check                    -> canInstall, download state, SHA state
  *   GET  /command?type=&arg=       -> run a command, returns its result
  *   POST /command {"type","arg"}   -> same, JSON body
  *
  * Command types: start (canonical app name), app/label, pkg, settings,
- * url (allowlisted https), play (package or search), download (.apk from
- * allowlisted https; install prompt needs Mohamed's confirmation).
+ * browse/url (allowlisted https), search/details/play (Play Store first),
+ * sources (unknown-sources screen), download (official .apk only, optional
+ * sha256 verified before the install prompt), check, install (re-open the
+ * install prompt; Mohamed confirms).
  *
  * Every endpoint except /ping needs the pairing token shown on the TV
  * screen, as header X-Token or ?token=. The server binds the LAN only in
@@ -177,14 +180,21 @@ class HelperService : Service() {
                 .put("ok", true)
                 .put("result", ResultStore.last)
                 .put("download", Downloader.status(this))
+            "/check" -> 200 to JSONObject()
+                .put("ok", true)
+                .put("detail", HelperCore.checkDetail(this))
+                .put("download", Downloader.status(this))
+                .put("result", ResultStore.last)
             "/command" -> {
                 var type = query["type"].orEmpty()
                 var arg = query["arg"].orEmpty()
+                var sha256 = query["sha256"].orEmpty()
                 if (method == "POST" && body.isNotEmpty()) {
                     try {
                         val json = JSONObject(body)
                         type = json.optString("type", type)
                         arg = json.optString("arg", arg)
+                        sha256 = json.optString("sha256", sha256)
                     } catch (_: Exception) {
                         return 400 to JSONObject().put("ok", false).put("error", "bad json")
                     }
@@ -192,7 +202,7 @@ class HelperService : Service() {
                 if (type.isEmpty()) {
                     400 to JSONObject().put("ok", false).put("error", "missing type")
                 } else {
-                    val (ok, detail) = HelperCore.execute(this, type, arg)
+                    val (ok, detail) = HelperCore.execute(this, type, arg, sha256)
                     (if (ok) 200 else 422) to JSONObject()
                         .put("ok", ok).put("detail", detail).put("result", ResultStore.last)
                 }
@@ -209,7 +219,7 @@ class HelperService : Service() {
             .put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
-            .put("helperVersion", "1.1")
+            .put("helperVersion", "1.2")
             .put("ip", localIp())
             .put("port", PORT)
             .put("storageTotalBytes", stat.totalBytes)

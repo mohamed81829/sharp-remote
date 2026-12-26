@@ -60,8 +60,25 @@ object HelperCore {
         false
     }
 
+    // APK downloads: official sources only (GitHub releases of known
+    // projects, Google). Play Store is always the first choice for apps;
+    // direct APK is the fallback and still needs Mohamed's install tap.
+    private val APK_HOSTS = setOf(
+        "github.com", "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com", "dl.google.com"
+    )
+
+    fun isOfficialApkUrl(raw: String): Boolean = try {
+        val url = URL(raw)
+        url.protocol == "https" && url.host.lowercase() in APK_HOSTS
+    } catch (_: Exception) {
+        false
+    }
+
     /** Returns (ok, detail). */
-    fun execute(context: Context, type: String, arg: String): Pair<Boolean, String> {
+    fun execute(
+        context: Context, type: String, arg: String, sha256: String = ""
+    ): Pair<Boolean, String> {
         val result: Pair<Boolean, String> = when (type.lowercase()) {
             "start", "open", "app-name" -> {
                 val label = AppLauncher.open(context, arg)
@@ -80,17 +97,55 @@ object HelperCore {
                 if (label != null) true to "opened settings: $label"
                 else false to "settings section unknown: $arg"
             }
-            "url", "browser" -> {
+            "url", "browser", "browse" -> {
                 if (!isAllowedUrl(arg)) false to "url host not allowlisted"
                 else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
                 else false to "no browser handled the url"
             }
-            "play", "playstore" -> openPlay(context, arg)
-            "download" -> Downloader.start(context, arg)
+            "play", "playstore", "search", "details" -> openPlay(context, arg)
+            "sources", "unknownsources" -> openUnknownSources(context)
+            "download" -> {
+                // arg may be "<url>|<sha256hex>" from a deep link.
+                val url = arg.substringBefore('|')
+                val sha = sha256.ifEmpty { arg.substringAfter('|', "") }
+                Downloader.start(context, url, sha)
+            }
+            "check" -> true to checkDetail(context)
+            "install" -> Downloader.installLast(context)
             else -> false to "unknown command type: $type"
         }
         ResultStore.record(result.first, "$type:$arg", result.second)
         return result
+    }
+
+    /**
+     * Unknown-sources permission screen for this helper, so Mohamed can
+     * allow installs from it. He flips the switch himself.
+     */
+    fun openUnknownSources(context: Context): Pair<Boolean, String> {
+        if (context.packageManager.canRequestPackageInstalls()) {
+            return true to "installs from helper already allowed"
+        }
+        val intent = Intent(
+            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            true to "opened unknown-sources screen; allow installs from helper"
+        } catch (_: Exception) {
+            val fallback = SettingsCatalog.open(context, "security")
+            if (fallback != null) true to "opened security settings"
+            else false to "unknown-sources screen not available"
+        }
+    }
+
+    fun checkDetail(context: Context): String {
+        val download = Downloader.status(context)
+        return "canInstall=${download.optBoolean("canInstall")} " +
+            "download=${download.optString("state")} " +
+            "file=${download.optString("file")} " +
+            "shaVerified=${download.optBoolean("shaVerified")}"
     }
 
     fun openByPackage(context: Context, pkg: String): String? {

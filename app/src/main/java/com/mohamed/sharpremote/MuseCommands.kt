@@ -25,6 +25,12 @@ import android.view.KeyEvent
  *   sharpremote://url/<encoded https url>  allowlisted url in TV browser
  *   sharpremote://download/<encoded url>   download .apk on TV (install
  *                                          prompt needs Mohamed's confirm)
+ *   sharpremote://browse/<encoded url>     allowlisted url in TV browser
+ *   sharpremote://search/<query>           Play Store search (Play first)
+ *   sharpremote://details/<pkg>            Play Store app page
+ *   sharpremote://sources                  unknown-sources screen on TV
+ *   sharpremote://check                    helper install/download/SHA state
+ *   sharpremote://install                  install prompt for last download
  *   sharpremote://helper/<token>           store TV helper pairing token
  *   sharpremote://sequence/home,down,down,ok
  *
@@ -231,21 +237,41 @@ object MuseCommands {
                 if (label.length > 80 || label.any { it.isISOControl() }) return null
                 MuseCommand.Open("tvhelper://openlabel/${Uri.encode(label)}", label)
             }
-            "play" -> {
+            "play", "search", "details" -> {
                 val query = arg.trim()
                 if (query.length > 100) return null
-                MuseCommand.Open("tvhelper://play/${Uri.encode(query)}", "Play: $query")
+                MuseCommand.Open("tvhelper://$host/${Uri.encode(query)}", "Play: $query")
             }
-            "url", "download" -> {
-                // Encoded https URL; host allowlist is enforced again by
-                // the helper on the TV before anything opens/downloads.
+            "sources", "check", "install" -> {
+                // No argument needed; arg segment is a placeholder ("-").
+                val label = when (host) {
+                    "sources" -> "مصادر غير معروفة على الشاشة"
+                    "check" -> "فحص حالة المساعد"
+                    else -> "تثبيت آخر برنامج متنزّل"
+                }
+                MuseCommand.Open("tvhelper://$host/-", label)
+            }
+            "url", "browse", "download" -> {
+                // Encoded https URL; host allowlist (official APK hosts
+                // for downloads) is enforced again by the helper on the
+                // TV. Download may carry "|<sha256hex>" after the URL;
+                // the helper verifies it before any install prompt.
                 val decoded = Uri.decode(arg)
-                if (!decoded.startsWith("https://") || decoded.length > 500) return null
-                if (host == "download" && !decoded.substringBefore('?')
-                        .endsWith(".apk", ignoreCase = true)) return null
+                val url = decoded.substringBefore('|')
+                val sha = decoded.substringAfter('|', "")
+                if (!url.startsWith("https://") || decoded.length > 600) return null
+                if (host == "download") {
+                    if (!url.substringBefore('?').endsWith(".apk", ignoreCase = true)) {
+                        return null
+                    }
+                    if (sha.isNotEmpty() && !sha.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+                        return null
+                    }
+                }
                 MuseCommand.Open(
                     "tvhelper://$host/${Uri.encode(decoded)}",
-                    if (host == "download") "تنزيل برنامج على الشاشة" else "فتح رابط في متصفح الشاشة"
+                    if (host == "download") "تنزيل برنامج على الشاشة"
+                    else "فتح رابط في متصفح الشاشة"
                 )
             }
             "helper" -> {
