@@ -21,6 +21,11 @@ import android.view.KeyEvent
  *
  *   sharpremote://openlabel/<label>        any installed app by its TV label
  *   sharpremote://settings/<section>       settings section (storage, apps…)
+ *   sharpremote://play/<pkg|query>         Play Store page or search on TV
+ *   sharpremote://url/<encoded https url>  allowlisted url in TV browser
+ *   sharpremote://download/<encoded url>   download .apk on TV (install
+ *                                          prompt needs Mohamed's confirm)
+ *   sharpremote://helper/<token>           store TV helper pairing token
  *   sharpremote://sequence/home,down,down,ok
  *
  * Security: strict allowlist. No arbitrary URLs, no arbitrary key codes,
@@ -32,6 +37,8 @@ sealed interface MuseCommand {
     data class Open(val url: String, val label: String) : MuseCommand
     /** Live TV: KEYCODE_TV first, then SOURCE+OK as a fallback. */
     data object LiveTv : MuseCommand
+    /** Pairing token for the TV helper HTTP service (shown on the TV). */
+    data class HelperToken(val token: String) : MuseCommand
     data class Sequence(val keys: List<Int>) : MuseCommand
 }
 
@@ -224,6 +231,28 @@ object MuseCommands {
                 if (label.length > 80 || label.any { it.isISOControl() }) return null
                 MuseCommand.Open("tvhelper://openlabel/${Uri.encode(label)}", label)
             }
+            "play" -> {
+                val query = arg.trim()
+                if (query.length > 100) return null
+                MuseCommand.Open("tvhelper://play/${Uri.encode(query)}", "Play: $query")
+            }
+            "url", "download" -> {
+                // Encoded https URL; host allowlist is enforced again by
+                // the helper on the TV before anything opens/downloads.
+                val decoded = Uri.decode(arg)
+                if (!decoded.startsWith("https://") || decoded.length > 500) return null
+                if (host == "download" && !decoded.substringBefore('?')
+                        .endsWith(".apk", ignoreCase = true)) return null
+                MuseCommand.Open(
+                    "tvhelper://$host/${Uri.encode(decoded)}",
+                    if (host == "download") "تنزيل برنامج على الشاشة" else "فتح رابط في متصفح الشاشة"
+                )
+            }
+            "helper" -> {
+                val token = arg.trim()
+                if (!token.matches(Regex("^[a-fA-F0-9]{8,32}$"))) return null
+                MuseCommand.HelperToken(token)
+            }
             "sequence" -> {
                 val names = arg.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }
                 if (names.isEmpty() || names.size > MAX_SEQUENCE) return null
@@ -239,6 +268,7 @@ object MuseCommands {
             if (cmd.repeat > 1) "أمر Muse: زر ×${cmd.repeat}" else "أمر Muse: زر"
         is MuseCommand.Open -> "أمر Muse: فتح ${cmd.label}"
         is MuseCommand.LiveTv -> "أمر Muse: التلفزيون المباشر"
+        is MuseCommand.HelperToken -> "أمر Muse: ربط مساعد الشاشة"
         is MuseCommand.Sequence -> "أمر Muse: سلسلة ${cmd.keys.size} أزرار"
     }
 }

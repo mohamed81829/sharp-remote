@@ -15,10 +15,16 @@ import android.widget.TextView
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HelperService.start(this)
         val apps = AppLauncher.installedApps(this).sortedBy { it.label.lowercase() }
         val text = buildString {
             appendLine("مساعد الشاشة شغّال ✅")
-            appendLine("بيستقبل أوامر من الريموت: فتح أي تطبيق بالاسم، وفتح أقسام الإعدادات.")
+            appendLine("بيستقبل أوامر من الريموت: فتح أي تطبيق بالاسم، وفتح أقسام الإعدادات،")
+            appendLine("وفتح متجر Play والمتصفح وتنزيل البرامج (التثبيت بتأكيدك).")
+            appendLine()
+            appendLine("عنوان التحكم على الشبكة: http://${HelperService.localIp()}:${HelperService.PORT}")
+            appendLine("توكن الربط: ${HelperToken.get(this@MainActivity)}")
+            appendLine("(ابعت التوكن ده لـ Muse مرة واحدة عشان يعرف نتيجة كل أمر)")
             appendLine()
             appendLine("التطبيقات اللي شايفها على الشاشة (${apps.size}):")
             for (app in apps) appendLine("• ${app.label}")

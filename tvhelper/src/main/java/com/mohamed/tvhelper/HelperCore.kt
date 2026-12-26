@@ -1,0 +1,142 @@
+package com.mohamed.tvhelper
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import org.json.JSONObject
+import java.net.URL
+import java.util.UUID
+
+/** Last command outcome, readable over HTTP at GET /result. */
+object ResultStore {
+    @Volatile var last: JSONObject = JSONObject()
+        .put("ok", true).put("action", "none").put("detail", "no command yet")
+        .put("time", 0L)
+
+    fun record(ok: Boolean, action: String, detail: String) {
+        last = JSONObject()
+            .put("ok", ok).put("action", action).put("detail", detail)
+            .put("time", System.currentTimeMillis())
+    }
+}
+
+/** Pairing token shown on the TV screen; required for every HTTP call. */
+object HelperToken {
+    fun get(context: Context): String {
+        val prefs = context.getSharedPreferences("helper", Context.MODE_PRIVATE)
+        var token = prefs.getString("token", null)
+        if (token.isNullOrEmpty()) {
+            token = UUID.randomUUID().toString().replace("-", "").substring(0, 10)
+            prefs.edit().putString("token", token).apply()
+        }
+        return token
+    }
+}
+
+/**
+ * Single command dispatcher used by both entry points:
+ * OpenActivity (tvhelper:// links from the remote protocol) and
+ * HelperService (HTTP on the LAN). Every outcome lands in ResultStore.
+ */
+object HelperCore {
+
+    // Hosts the helper may open in the TV browser / download APKs from.
+    // HTTPS only. Install always needs Mohamed's confirmation on the TV;
+    // nothing installs silently.
+    private val URL_HOSTS = setOf(
+        "github.com", "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com", "raw.githubusercontent.com",
+        "play.google.com", "dl.google.com",
+        "www.youtube.com", "youtube.com", "www.netflix.com", "netflix.com",
+        "www.shahid.net", "shahid.mbc.net", "www.primevideo.com", "primevideo.com"
+    )
+
+    private val PACKAGE_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
+
+    fun isAllowedUrl(raw: String): Boolean = try {
+        val url = URL(raw)
+        url.protocol == "https" && url.host.lowercase() in URL_HOSTS
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Returns (ok, detail). */
+    fun execute(context: Context, type: String, arg: String): Pair<Boolean, String> {
+        val result: Pair<Boolean, String> = when (type.lowercase()) {
+            "start", "open", "app-name" -> {
+                val label = AppLauncher.open(context, arg)
+                if (label != null) true to "opened $label" else false to "app not found: $arg"
+            }
+            "app", "label", "openlabel" -> {
+                val label = AppLauncher.openByLabel(context, arg)
+                if (label != null) true to "opened $label" else false to "label not found: $arg"
+            }
+            "pkg", "package" -> {
+                val label = openByPackage(context, arg)
+                if (label != null) true to "opened $label" else false to "package not launchable: $arg"
+            }
+            "settings" -> {
+                val label = SettingsCatalog.open(context, arg)
+                if (label != null) true to "opened settings: $label"
+                else false to "settings section unknown: $arg"
+            }
+            "url", "browser" -> {
+                if (!isAllowedUrl(arg)) false to "url host not allowlisted"
+                else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
+                else false to "no browser handled the url"
+            }
+            "play", "playstore" -> openPlay(context, arg)
+            "download" -> Downloader.start(context, arg)
+            else -> false to "unknown command type: $type"
+        }
+        ResultStore.record(result.first, "$type:$arg", result.second)
+        return result
+    }
+
+    fun openByPackage(context: Context, pkg: String): String? {
+        if (!PACKAGE_REGEX.matches(pkg)) return null
+        val pm = context.packageManager
+        val intent = pm.getLeanbackLaunchIntentForPackage(pkg)
+            ?: pm.getLaunchIntentForPackage(pkg)
+            ?: return null
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            pkg
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Google Play on TV: a package name opens its store page, anything
+     * else is a store search. Installing stays Mohamed's tap in Play.
+     */
+    fun openPlay(context: Context, arg: String): Pair<Boolean, String> {
+        val query = arg.trim()
+        if (query.isEmpty() || query.length > 100) return false to "empty play query"
+        val marketUri = if (PACKAGE_REGEX.matches(query)) {
+            Uri.parse("market://details?id=$query")
+        } else {
+            Uri.parse("market://search?q=${Uri.encode(query)}&c=apps")
+        }
+        if (openView(context, marketUri)) return true to "opened Play Store: $query"
+        // Fallback: Play web page in the TV browser.
+        val webUri = if (PACKAGE_REGEX.matches(query)) {
+            Uri.parse("https://play.google.com/store/apps/details?id=$query")
+        } else {
+            Uri.parse("https://play.google.com/store/search?q=${Uri.encode(query)}&c=apps")
+        }
+        return if (openView(context, webUri)) true to "opened Play web page: $query"
+        else false to "Play Store not available"
+    }
+
+    fun openView(context: Context, uri: Uri): Boolean = try {
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}

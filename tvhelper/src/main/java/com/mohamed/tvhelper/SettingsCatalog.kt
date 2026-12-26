@@ -72,7 +72,8 @@ object SettingsCatalog {
         "voice" to section("المساعد الصوتي", Settings.ACTION_VOICE_INPUT_SETTINGS),
         "captions" to section("الترجمة المرئية", Settings.ACTION_CAPTIONING_SETTINGS),
         "developer" to section("خيارات المطور", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-        "update" to section("تحديث النظام", Settings.ACTION_SYSTEM_UPDATE_SETTINGS),
+        // ACTION_SYSTEM_UPDATE_SETTINGS is @hide in the SDK; use the literal action.
+        "update" to section("تحديث النظام", "android.settings.SYSTEM_UPDATE_SETTINGS"),
         "battery" to section("الطاقة", Settings.ACTION_BATTERY_SAVER_SETTINGS),
         "location" to section("الموقع", Settings.ACTION_LOCATION_SOURCE_SETTINGS),
         "nfc" to section("NFC", Settings.ACTION_NFC_SETTINGS),

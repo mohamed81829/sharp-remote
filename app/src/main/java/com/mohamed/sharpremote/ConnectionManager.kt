@@ -184,6 +184,11 @@ object ConnectionManager {
 
     // ---------- commands ----------
     fun executeCommand(cmd: MuseCommand) {
+        if (cmd is MuseCommand.HelperToken) {
+            prefs.edit().putString("helperToken", cmd.token).apply()
+            _notice.value = "اتحفظ توكن مساعد الشاشة ✅"
+            return
+        }
         if (savedHost() == null) {
             _notice.value = "أمر Muse وصل، بس الشاشة لسه مش مربوطة. اربطها الأول."
             return
@@ -260,6 +265,7 @@ object ConnectionManager {
                             return@withLock
                         }
                         client?.openLink(cmd.url)
+                        queryHelperResult(cmd.label)
                     }
                     is MuseCommand.LiveTv -> {
                         // KEYCODE_TV (170) first. No feedback channel exists,
@@ -284,6 +290,7 @@ object ConnectionManager {
                             if (step.second > 0) delay(step.second)
                         }
                     }
+                    is MuseCommand.HelperToken -> Unit // handled in executeCommand
                     is MuseCommand.Sequence -> {
                         for ((i, code) in cmd.keys.withIndex()) {
                             if (!ready()) {
@@ -296,6 +303,36 @@ object ConnectionManager {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The remote protocol is one-way, so after an open/settings/play/url/
+     * download command ask the TV helper over the LAN what actually
+     * happened (GET /result with the pairing token) and surface it.
+     */
+    private fun queryHelperResult(label: String) {
+        val token = prefs.getString("helperToken", null) ?: return
+        val tvHost = savedHost() ?: return
+        scope.launch {
+            delay(2500)
+            try {
+                val conn = java.net.URL("http://$tvHost:8765/result")
+                    .openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 3000
+                conn.readTimeout = 3000
+                conn.setRequestProperty("X-Token", token)
+                val body = conn.inputStream.bufferedReader().readText()
+                conn.disconnect()
+                val detail = org.json.JSONObject(body)
+                    .optJSONObject("result")?.optString("detail").orEmpty()
+                if (detail.isNotEmpty()) {
+                    _notice.value = "$label — الشاشة ردت: $detail"
+                }
+            } catch (_: Exception) {
+                // Helper not installed/reachable yet: stay silent, the
+                // command itself was already sent over the remote link.
             }
         }
     }

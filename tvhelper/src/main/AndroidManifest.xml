@@ -4,6 +4,14 @@
     <!-- Lets the helper see every installed app so it can match by label,
          including sideloaded apps whose package name we do not know. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Install prompt only: Mohamed confirms every install on the TV. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature
         android:name="android.software.leanback"
@@ -47,7 +55,21 @@
                 <data android:scheme="tvhelper" android:host="open" />
                 <data android:scheme="tvhelper" android:host="openlabel" />
                 <data android:scheme="tvhelper" android:host="settings" />
+                <data android:scheme="tvhelper" android:host="play" />
+                <data android:scheme="tvhelper" android:host="url" />
+                <data android:scheme="tvhelper" android:host="download" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".HelperService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

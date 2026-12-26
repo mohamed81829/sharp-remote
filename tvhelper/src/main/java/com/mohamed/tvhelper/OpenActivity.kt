@@ -10,22 +10,37 @@ import android.widget.Toast
  *   tvhelper://open/<name>         allowlisted app by canonical name
  *   tvhelper://openlabel/<label>   any installed app by its TV label
  *   tvhelper://settings/<section>  allowlisted settings section
- * A toast is the only feedback, so a failed match is visible on the TV
- * instead of failing silently.
+ *   tvhelper://play/<pkg|query>    Play Store page or search
+ *   tvhelper://url/<encoded url>   allowlisted https url in TV browser
+ *   tvhelper://download/<encoded>  download .apk, install prompt on finish
+ * Outcomes are recorded for GET /result; a toast shows failures on the TV.
  */
 class OpenActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HelperService.start(this)
         val uri = intent?.data
+        val host = uri?.host?.lowercase().orEmpty()
         val arg = uri?.pathSegments?.firstOrNull().orEmpty()
-        val launched = when (uri?.host?.lowercase()) {
-            "open" -> if (arg.isEmpty()) null else AppLauncher.open(this, arg)
-            "openlabel" -> AppLauncher.openByLabel(this, Uri.decode(arg))
-            "settings" -> if (arg.isEmpty()) null else SettingsCatalog.open(this, arg)
-            else -> null
+        val type = when (host) {
+            "open" -> "start"
+            "openlabel" -> "label"
+            "settings" -> "settings"
+            "play" -> "play"
+            "url" -> "url"
+            "download" -> "download"
+            else -> ""
         }
-        if (launched == null) {
-            Toast.makeText(this, "مساعد الشاشة: مش لاقي «$arg»", Toast.LENGTH_LONG).show()
+        val decoded = if (type == "url" || type == "download" || type == "label" || type == "play") {
+            Uri.decode(arg)
+        } else arg
+        val (ok, detail) = if (type.isEmpty() || decoded.isEmpty()) {
+            false to "unknown helper link"
+        } else {
+            HelperCore.execute(this, type, decoded)
+        }
+        if (!ok) {
+            Toast.makeText(this, "مساعد الشاشة: $detail", Toast.LENGTH_LONG).show()
         }
         finish()
     }

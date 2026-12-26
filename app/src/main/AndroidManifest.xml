@@ -40,6 +40,10 @@
                 <data android:scheme="sharpremote" android:host="sequence" />
                 <data android:scheme="sharpremote" android:host="settings" />
                 <data android:scheme="sharpremote" android:host="openlabel" />
+                <data android:scheme="sharpremote" android:host="play" />
+                <data android:scheme="sharpremote" android:host="url" />
+                <data android:scheme="sharpremote" android:host="download" />
+                <data android:scheme="sharpremote" android:host="helper" />
             </intent-filter>
         </activity>
     </application>
