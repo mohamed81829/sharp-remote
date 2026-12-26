@@ -1,7 +1,30 @@
-# Sharp Remote
+# Sharp Remote + مساعد الشاشة
 
 ريموت شخصي لشاشة Sharp (Android TV) عن طريق الواي فاي — بروتوكول Android TV Remote v2.
 البناء بيتم تلقائي على GitHub Actions، والـ APK بتنزّله من تبويب Actions → آخر Run → Artifacts.
+كل Run بيطلع ملفين: `SharpRemote-APK` (الريموت على الموبايل) و`TVHelper-APK` (المساعد على الشاشة).
+
+## ليه فيه تطبيق مساعد على الشاشة؟
+
+بروتوكول Android TV Remote v2 في أمر `app_link` بيبعت للشاشة رابط VIEW بس،
+ومبيعرفش يشغّل تطبيق بحزمة معينة — روابط `intent://...package=...` الشاشة بتتجاهلها.
+عشان كده فتح التطبيقات بيتم عن طريق تطبيق صغير «مساعد الشاشة» متثبت على الشاشة نفسها:
+الريموت يبعت `tvhelper://open/<name>`، والمساعد يطابق الاسم مع التطبيقات المتثبتة
+بالاسم الظاهر في صف التطبيقات (label) ويفتحها محليًا. ده بيشتغل حتى مع التطبيقات
+اللي حزمتها بتتغير من نسخة لنسخة زي ياسين والأسطورة.
+
+### تثبيت المساعد على الشاشة (مرة واحدة)
+
+1. نزّل `TVHelper-APK` من Artifacts آخر Run وفك ضغطه عشان يطلع `tvhelper-debug.apk`.
+2. ابعته للشاشة بتطبيق **Send Files to TV** (موجود على الموبايل والشاشة)،
+   أو انسخه على فلاشة USB ووصلها بالشاشة.
+3. على الشاشة افتح الملف وثبّته. لو طلب السماح بالتثبيت من مصادر غير معروفة،
+   فعّلها لتطبيق الإرسال/مدير الملفات اللي بتثبت منه.
+4. افتح «مساعد الشاشة» من صف التطبيقات مرة واحدة للتأكد: هيعرض قائمة
+   التطبيقات اللي شايفها على الشاشة.
+5. ثبّت كمان آخر نسخة ريموت (`SharpRemote-APK`) على الموبايل.
+
+بعد كده فتح أي تطبيق أو قسم إعدادات بيتم من الريموت على طول.
 
 ## واجهة أوامر Muse
 
@@ -9,7 +32,10 @@
 
 - `sharpremote://key/VOLUME_UP` — زر واحد (POWER, HOME, BACK, OK, UP/DOWN/LEFT/RIGHT, VOLUME_UP/DOWN, MUTE, CHANNEL_UP/DOWN, SOURCE, MENU, SETTINGS, PLAY, PAUSE, أرقام 0-9 وغيرها)
 - `sharpremote://key/VOLUME_UP?repeat=3` — تكرار (الحد الأقصى 10)
-- `sharpremote://open/<app>` — فتح أي تطبيق على الشاشة من قائمة ثابتة: youtube, media, ostora/alostora (الأسطورة), prime/amazon (Prime Video), shahid (شاهد), netflix, playgames, rcupgrade, demonow, emanual, youtubemusic, movies, xplore, airscreen, anydesk, playstore/store (Google Play Store), browser, sendfiles, yacine, smarters (IPTV Smarters), urlplayer، أو `sharpremote://open/tv` (رجوع للتلفزيون المباشر)
+- `sharpremote://open/<app>` — فتح تطبيق من قائمة ثابتة عن طريق المساعد: youtube, media, ostora/alostora (الأسطورة), prime/amazon (Prime Video), shahid (شاهد), netflix, playgames, rcupgrade, demonow, emanual, youtubemusic, movies, xplore, airscreen, anydesk, playstore/store (Google Play Store), browser, sendfiles, yacine, smarters (IPTV Smarters), urlplayer
+- `sharpremote://openlabel/<label>` — فتح أي تطبيق متثبت باسمه الظاهر على الشاشة، مثال: `sharpremote://openlabel/Yacine%20TV`
+- `sharpremote://settings/<section>` — فتح قسم إعدادات على الشاشة: main, network, wifi, bluetooth, apps, storage (وحدة التخزين), device (تفضيلات الجهاز), about, display, sound, accessibility, language, keyboard, datetime, accounts, security, privacy, notifications, home, search, voice, captions, developer, update, battery, location, nfc, cast, dream, print
+- `sharpremote://open/tv` — رجوع للتلفزيون المباشر: زر TV ‏(KEYCODE_TV) وبعده قائمة المصدر + OK كاحتياطي
 - `sharpremote://sequence/home,down,down,ok` — سلسلة أزرار (الحد الأقصى 20)
 
 لو الاتصال بالشاشة مش جاهز، الأمر بيستنى لحد ما الاتصال يكمل وبعدين يتنفذ.
@@ -20,4 +46,4 @@
 التطبيق كله: لو وقع بيرجع لوحده تلقائيًا، والأوامر اللي وصلت أثناء القطع بتتنفذ
 بعد الرجوع (الأمر اللي عدى عليه 30 ثانية بيتلغي عشان مينفذش متأخر).
 
-الإصدار الحالي: 1.5
+الإصدار الحالي: ريموت 1.6 + مساعد الشاشة 1.0

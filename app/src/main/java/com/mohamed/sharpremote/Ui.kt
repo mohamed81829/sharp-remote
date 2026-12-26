@@ -392,7 +392,7 @@ private fun RemoteBody(vm: RemoteViewModel) {
         // ----- YouTube / Netflix / mic
         RemoteBtn(
             Modifier.fillMaxWidth().height(36.dp),
-            onClick = { vm.openLink("https://www.youtube.com") }
+            onClick = { vm.openLink("tvhelper://open/youtube") }
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Lbl("▶ ", 12.sp, Color(0xFFFF1A1A))
@@ -402,7 +402,7 @@ private fun RemoteBody(vm: RemoteViewModel) {
         RemoteBtn(
             Modifier.fillMaxWidth().height(36.dp),
             color = Color(0xFFEDEDED),
-            onClick = { vm.openLink("https://www.netflix.com/title") }
+            onClick = { vm.openLink("tvhelper://open/netflix") }
         ) { Lbl("NETFLIX", 17.sp, Color(0xFFE50914)) }
         RemoteBtn(
             Modifier.width(84.dp).height(26.dp),

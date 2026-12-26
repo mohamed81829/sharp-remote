@@ -38,6 +38,8 @@
                 <data android:scheme="sharpremote" android:host="key" />
                 <data android:scheme="sharpremote" android:host="open" />
                 <data android:scheme="sharpremote" android:host="sequence" />
+                <data android:scheme="sharpremote" android:host="settings" />
+                <data android:scheme="sharpremote" android:host="openlabel" />
             </intent-filter>
         </activity>
     </application>

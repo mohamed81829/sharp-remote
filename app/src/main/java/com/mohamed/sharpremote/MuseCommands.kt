@@ -8,11 +8,19 @@ import android.view.KeyEvent
  *
  *   sharpremote://key/VOLUME_UP            one key press
  *   sharpremote://key/VOLUME_UP?repeat=3   repeat (capped)
- *   sharpremote://open/youtube             fixed app links only
- *   sharpremote://open/netflix
- *   sharpremote://open/yacine              Yacine TV (known package variants)
+ *   sharpremote://open/youtube             open an app on the TV
+ *   sharpremote://open/yacine              Yacine TV
  *   sharpremote://open/<app>               any app on the TV, see APPS below
  *   sharpremote://open/tv                  return to live TV
+ *
+ * App opening goes through the TV helper app (module :tvhelper, installed
+ * on the TV itself): Android TV Remote v2's app_link only delivers a VIEW
+ * intent for a URI, so package-launcher intent:// URIs are ignored by the
+ * TV. We send tvhelper://open/<name> and the helper matches the app by its
+ * launcher label and starts it locally on the TV.
+ *
+ *   sharpremote://openlabel/<label>        any installed app by its TV label
+ *   sharpremote://settings/<section>       settings section (storage, apps…)
  *   sharpremote://sequence/home,down,down,ok
  *
  * Security: strict allowlist. No arbitrary URLs, no arbitrary key codes,
@@ -20,7 +28,10 @@ import android.view.KeyEvent
  */
 sealed interface MuseCommand {
     data class Key(val code: Int, val repeat: Int = 1) : MuseCommand
-    data class Open(val urls: List<String>, val label: String) : MuseCommand
+    /** One tvhelper://open/<name> link for the helper app on the TV. */
+    data class Open(val url: String, val label: String) : MuseCommand
+    /** Live TV: KEYCODE_TV first, then SOURCE+OK as a fallback. */
+    data object LiveTv : MuseCommand
     data class Sequence(val keys: List<Int>) : MuseCommand
 }
 
@@ -78,109 +89,102 @@ object MuseCommands {
         "9" to KeyEvent.KEYCODE_9
     )
 
-    // Yacine TV has no single canonical package: several unrelated builds use
-    // the name. Try known package variants as launcher intents (a missing
-    // package is a no-op on the TV, unlike market:// which opens Play Store).
-    // Most likely smart-TV variant last so it wins if several are installed.
-    private fun launchIntent(pkg: String): String =
-        "intent:#Intent;action=android.intent.action.MAIN;" +
-            "category=android.intent.category.LAUNCHER;package=$pkg;end"
+    // Canonical app names accepted by sharpremote://open/<name>, with the
+    // Arabic/English label used in notices. The name is forwarded as
+    // tvhelper://open/<name>; the helper on the TV resolves it to the real
+    // installed app by launcher label, so no package names live here.
+    private val APPS: Map<String, String> = mapOf(
+        "youtube" to "YouTube",
+        "media" to "Media",
+        "ostora" to "الأسطورة",
+        "prime" to "Prime Video",
+        "shahid" to "شاهد",
+        "netflix" to "Netflix",
+        "playgames" to "Google Play Games",
+        "rcupgrade" to "RC Upgrade",
+        "demonow" to "Demo Now",
+        "emanual" to "E-Manual",
+        "youtubemusic" to "YouTube Music",
+        "movies" to "Google Play Movies & TV",
+        "xplore" to "X-plore",
+        "airscreen" to "AirScreen",
+        "anydesk" to "AnyDesk",
+        "playstore" to "Google Play Store",
+        "browser" to "المتصفح",
+        "sendfiles" to "Send Files to TV",
+        "yacine" to "Yacine TV",
+        "smarters" to "IPTV Smarters Player",
+        "urlplayer" to "Url Video Player"
+    )
 
-    // All apps visible on Mohamed's TV (photo 2026-12-26). Where an app has
-    // several known package variants (sideloaded / vendor builds), try them
-    // as launcher intents, most likely last so it wins if several installed.
-    // A missing package is a no-op on the TV.
-    private fun app(label: String, vararg pkgs: String): Pair<List<String>, String> =
-        pkgs.map(::launchIntent) to label
+    private val APP_ALIASES: Map<String, String> = mapOf(
+        "alostora" to "ostora",
+        "primevideo" to "prime",
+        "amazon" to "prime",
+        "games" to "playgames",
+        "demo" to "demonow",
+        "manual" to "emanual",
+        "ytmusic" to "youtubemusic",
+        "playmovies" to "movies",
+        "store" to "playstore",
+        "iptv" to "smarters",
+        "player" to "urlplayer"
+    )
 
-    private val APPS: Map<String, Pair<List<String>, String>> = mapOf(
-        "youtube" to app("YouTube", "com.google.android.youtube", "com.google.android.youtube.tv"),
-        "media" to app("Media", "com.tianci.localmedia", "com.mediatek.wwtv.mediaplayer"),
-        "ostora" to app(
-            "الأسطورة",
-            "alostoratv.eg", "ostora001.app", "com.tv.ostora",
-            "com.osstoratv.artoro", "com.ostoratv.com", "com.t4w.ostora516"
-        ),
-        "alostora" to app(
-            "الأسطورة",
-            "alostoratv.eg", "ostora001.app", "com.tv.ostora",
-            "com.osstoratv.artoro", "com.ostoratv.com", "com.t4w.ostora516"
-        ),
-        "prime" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
-        "primevideo" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
-        "amazon" to app("Prime Video", "com.amazon.avod.thirdpartyclient", "com.amazon.amazonvideo.livingroom"),
-        // Teal favorites tile with a white play mark: Shahid. The Android TV
-        // build uses net.mbc.shahidTV; keep the mobile package as a fallback
-        // and put the TV package last so it wins if both are installed.
-        "shahid" to app("شاهد", "net.mbc.shahid", "net.mbc.shahidTV"),
-        "netflix" to app("Netflix", "com.netflix.ninja"),
-        "playgames" to app("Google Play Games", "com.google.android.play.games"),
-        "games" to app("Google Play Games", "com.google.android.play.games"),
-        "rcupgrade" to app("RC Upgrade", "com.airoha.ble.ota"),
-        "demonow" to app(
-            "Demo Now",
-            "fusion.android.tv.demo", "com.coocaa.demonow.lightining",
-            "com.smartdevice.common.demonow"
-        ),
-        "demo" to app(
-            "Demo Now",
-            "fusion.android.tv.demo", "com.coocaa.demonow.lightining",
-            "com.smartdevice.common.demonow"
-        ),
-        "emanual" to app(
-            "E-Manual",
-            "umc.com.emanual", "com.mtc.emanual",
-            "jp.co.sharp.av.android.emanual", "com.Smartdevice.emanual"
-        ),
-        "manual" to app(
-            "E-Manual",
-            "umc.com.emanual", "com.mtc.emanual",
-            "jp.co.sharp.av.android.emanual", "com.Smartdevice.emanual"
-        ),
-        "youtubemusic" to app(
-            "YouTube Music",
-            "com.google.android.apps.youtube.music", "com.google.android.youtube.tvmusic"
-        ),
-        "ytmusic" to app(
-            "YouTube Music",
-            "com.google.android.apps.youtube.music", "com.google.android.youtube.tvmusic"
-        ),
-        "movies" to app("Google Play Movies & TV", "com.google.android.videos"),
-        "playmovies" to app("Google Play Movies & TV", "com.google.android.videos"),
-        "xplore" to app("X-plore", "com.lonelycatgames.Xplore"),
-        "airscreen" to app("AirScreen", "com.ionitech.airscreen"),
-        "anydesk" to app("AnyDesk", "com.anydesk.anydeskandroid"),
-        "playstore" to app("Google Play Store", "com.android.vending"),
-        "store" to app("Google Play Store", "com.android.vending"),
-        "browser" to app(
-            "المتصفح",
-            "com.internet.tvbrowser", "com.phlox.tvwebbrowser", "com.qjy.browser"
-        ),
-        "sendfiles" to app("Send Files to TV", "com.yablio.sendfilestotv"),
-        "yacine" to app(
-            "Yacine TV",
-            "com.nilesattv.tilfazarab",
-            "com.yacinetv.marouaneai",
-            "com.yacinetvapps.sportlive",
-            "com.yacinetv.app",
-            "com.yacine.tv.smart"
-        ),
-        "smarters" to app(
-            "IPTV Smarters Player",
-            "com.smarterspro.smartersprotv",
-            "com.nst.smartersplayer",
-            "com.nst.iptvsmarterstvbox"
-        ),
-        "iptv" to app(
-            "IPTV Smarters Player",
-            "com.smarterspro.smartersprotv",
-            "com.nst.smartersplayer",
-            "com.nst.iptvsmarterstvbox"
-        ),
-        // Red play tile next to Yacine: most likely Url Video Player
-        // (same t4w family as الأسطورة, its usual companion player).
-        "urlplayer" to app("Url Video Player", "info.t4w.vp"),
-        "player" to app("Url Video Player", "info.t4w.vp")
+    // Settings sections forwarded as tvhelper://settings/<section>; the
+    // helper opens them with Android Settings intents on the TV itself.
+    private val SETTINGS: Map<String, String> = mapOf(
+        "main" to "الإعدادات",
+        "network" to "الشبكة والإنترنت",
+        "wifi" to "الواي فاي",
+        "bluetooth" to "البلوتوث",
+        "apps" to "التطبيقات",
+        "storage" to "وحدة التخزين",
+        "device" to "تفضيلات الجهاز",
+        "about" to "حول الجهاز",
+        "display" to "العرض والصورة",
+        "sound" to "الصوت",
+        "accessibility" to "إمكانية الوصول",
+        "language" to "اللغة والإدخال",
+        "keyboard" to "لوحة المفاتيح",
+        "datetime" to "التاريخ والوقت",
+        "accounts" to "الحسابات",
+        "security" to "الأمان",
+        "privacy" to "الخصوصية",
+        "notifications" to "الإشعارات",
+        "home" to "الشاشة الرئيسية",
+        "search" to "البحث",
+        "voice" to "المساعد الصوتي",
+        "captions" to "الترجمة المرئية",
+        "developer" to "خيارات المطور",
+        "update" to "تحديث النظام",
+        "battery" to "الطاقة",
+        "location" to "الموقع",
+        "nfc" to "NFC",
+        "cast" to "البث",
+        "dream" to "شاشة التوقف",
+        "print" to "الطباعة"
+    )
+
+    private val SETTINGS_ALIASES: Map<String, String> = mapOf(
+        "settings" to "main",
+        "internet" to "network",
+        "applications" to "apps",
+        "allapps" to "apps",
+        "memory" to "storage",
+        "devicepreferences" to "device",
+        "preferences" to "device",
+        "deviceinfo" to "about",
+        "info" to "about",
+        "picture" to "display",
+        "audio" to "sound",
+        "input" to "language",
+        "date" to "datetime",
+        "time" to "datetime",
+        "account" to "accounts",
+        "energy" to "battery",
+        "power" to "battery",
+        "screensaver" to "dream"
     )
 
     /** Returns null for anything not on the allowlist. */
@@ -198,12 +202,27 @@ object MuseCommands {
                     .coerceIn(1, MAX_REPEAT)
                 MuseCommand.Key(code, repeat)
             }
-            "open" -> when (arg.lowercase()) {
-                "tv", "livetv", "live_tv" -> MuseCommand.Key(KeyEvent.KEYCODE_TV)
+            "open" -> when (val name = arg.lowercase()) {
+                "tv", "livetv", "live_tv" -> MuseCommand.LiveTv
                 else -> {
-                    val (urls, label) = APPS[arg.lowercase()] ?: return null
-                    MuseCommand.Open(urls, label)
+                    val canonical = APP_ALIASES[name] ?: name
+                    val label = APPS[canonical] ?: return null
+                    MuseCommand.Open("tvhelper://open/$canonical", label)
                 }
+            }
+            "settings" -> {
+                val name = arg.lowercase()
+                val canonical = SETTINGS_ALIASES[name] ?: name
+                val label = SETTINGS[canonical] ?: return null
+                MuseCommand.Open("tvhelper://settings/$canonical", "إعدادات: $label")
+            }
+            "openlabel" -> {
+                // Any installed app by the label shown on the TV. Bounded:
+                // short plain text only, and the helper can only launch an
+                // app that is actually installed under that label.
+                val label = arg.trim()
+                if (label.length > 80 || label.any { it.isISOControl() }) return null
+                MuseCommand.Open("tvhelper://openlabel/${Uri.encode(label)}", label)
             }
             "sequence" -> {
                 val names = arg.split(",").map { it.trim().uppercase() }.filter { it.isNotEmpty() }
@@ -219,6 +238,7 @@ object MuseCommands {
         is MuseCommand.Key ->
             if (cmd.repeat > 1) "أمر Muse: زر ×${cmd.repeat}" else "أمر Muse: زر"
         is MuseCommand.Open -> "أمر Muse: فتح ${cmd.label}"
+        is MuseCommand.LiveTv -> "أمر Muse: التلفزيون المباشر"
         is MuseCommand.Sequence -> "أمر Muse: سلسلة ${cmd.keys.size} أزرار"
     }
 }

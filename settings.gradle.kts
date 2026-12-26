@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "SharpRemote"
-include(":app")
+include(":app", ":tvhelper")

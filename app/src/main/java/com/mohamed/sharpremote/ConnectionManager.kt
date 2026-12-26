@@ -252,14 +252,36 @@ object ConnectionManager {
                         }
                     }
                     is MuseCommand.Open -> {
-                        for ((i, url) in cmd.urls.withIndex()) {
+                        // Single tvhelper:// link; the helper app on the TV
+                        // resolves the name to the installed app by label.
+                        if (!ready()) {
+                            enqueue(cmd)
+                            ensureConnected()
+                            return@withLock
+                        }
+                        client?.openLink(cmd.url)
+                    }
+                    is MuseCommand.LiveTv -> {
+                        // KEYCODE_TV (170) first. No feedback channel exists,
+                        // so follow with the SOURCE menu + OK fallback that
+                        // worked on this TV: if KEYCODE_TV already landed on
+                        // Live TV, the source menu highlights Live TV and OK
+                        // simply re-selects it.
+                        val steps = listOf(
+                            android.view.KeyEvent.KEYCODE_TV to 2000L,
+                            android.view.KeyEvent.KEYCODE_TV_INPUT to 900L,
+                            android.view.KeyEvent.KEYCODE_DPAD_CENTER to 0L
+                        )
+                        for ((i, step) in steps.withIndex()) {
                             if (!ready()) {
-                                enqueue(MuseCommand.Open(cmd.urls.drop(i), cmd.label))
+                                enqueue(
+                                    MuseCommand.Sequence(steps.drop(i).map { it.first })
+                                )
                                 ensureConnected()
                                 return@withLock
                             }
-                            client?.openLink(url)
-                            if (i < cmd.urls.lastIndex) delay(1500)
+                            client?.sendKey(step.first)
+                            if (step.second > 0) delay(step.second)
                         }
                     }
                     is MuseCommand.Sequence -> {
