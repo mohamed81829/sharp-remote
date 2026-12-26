@@ -9,9 +9,11 @@
 
 - `sharpremote://key/VOLUME_UP` — زر واحد (POWER, HOME, BACK, OK, UP/DOWN/LEFT/RIGHT, VOLUME_UP/DOWN, MUTE, CHANNEL_UP/DOWN, SOURCE, MENU, SETTINGS, PLAY, PAUSE, أرقام 0-9 وغيرها)
 - `sharpremote://key/VOLUME_UP?repeat=3` — تكرار (الحد الأقصى 10)
-- `sharpremote://open/<app>` — فتح أي تطبيق على الشاشة من قائمة ثابتة: youtube, media, ostora (الأسطورة), prime, netflix, playgames, rcupgrade, demonow, emanual, youtubemusic, movies, xplore, airscreen, anydesk, playstore, browser, sendfiles, yacine, smarters (IPTV Smarters), urlplayer، أو `sharpremote://open/tv` (رجوع للتلفزيون المباشر)
+- `sharpremote://open/<app>` — فتح أي تطبيق على الشاشة من قائمة ثابتة: youtube, media, ostora/alostora (الأسطورة), prime/amazon (Prime Video), shahid (شاهد), netflix, playgames, rcupgrade, demonow, emanual, youtubemusic, movies, xplore, airscreen, anydesk, playstore/store (Google Play Store), browser, sendfiles, yacine, smarters (IPTV Smarters), urlplayer، أو `sharpremote://open/tv` (رجوع للتلفزيون المباشر)
 - `sharpremote://sequence/home,down,down,ok` — سلسلة أزرار (الحد الأقصى 20)
 
 لو الاتصال بالشاشة مش جاهز، الأمر بيستنى لحد ما الاتصال يكمل وبعدين يتنفذ.
 الموبايل هو الجسر: Muse يبعت الأمر للموبايل على نفس الواي فاي، والتطبيق ينفذه على الشاشة.
 شهادة الاقتران بتفضل على الموبايل ومش بتتشارك.
+
+الإصدار الحالي: 1.3
