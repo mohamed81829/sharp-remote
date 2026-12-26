@@ -206,6 +206,7 @@ private fun StatusBar(ui: UiState, vm: RemoteViewModel) {
             Text(text, fontSize = 14.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { vm.toSetup() }) { Text("تغيير الشاشة") }
         }
+        ui.notice?.let { Text(it, fontSize = 13.sp, color = Color(0xFF90CAF9)) }
         when (ui.link) {
             LinkState.NEEDS_PAIRING ->
                 Button(onClick = { vm.startPairing(ui.host ?: "") }) { Text("اربط الشاشة") }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class Screen { SETUP, PAIRING, REMOTE }
@@ -27,7 +28,8 @@ data class UiState(
     val host: String? = null,
     val link: LinkState = LinkState.IDLE,
     val pairState: PairState = PairState.CONNECTING,
-    val message: String? = null
+    val message: String? = null,
+    val notice: String? = null
 )
 
 class RemoteViewModel(app: Application) : AndroidViewModel(app) {
@@ -155,7 +157,10 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(link = LinkState.CONNECTING, message = null) }
         viewModelScope.launch(Dispatchers.IO) {
             val c = RemoteClient(store) { state, msg ->
-                if (gen == generation) _ui.update { it.copy(link = state, message = msg) }
+                if (gen == generation) {
+                    _ui.update { it.copy(link = state, message = msg) }
+                    if (state == LinkState.READY) flushPendingCommands()
+                }
             }
             if (gen != generation) return@launch
             client = c
@@ -180,6 +185,50 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openLink(url: String) {
         client?.openLink(url)
+    }
+
+    // ---------- Muse command interface ----------
+    private val pendingCommands = ArrayDeque<MuseCommand>()
+
+    fun executeCommand(cmd: MuseCommand) {
+        if (_ui.value.host == null) {
+            _ui.update { it.copy(notice = "أمر Muse وصل، بس الشاشة لسه مش مربوطة. اربطها الأول.") }
+            return
+        }
+        if (_ui.value.link == LinkState.READY) {
+            runCommand(cmd)
+        } else {
+            if (pendingCommands.size < 5) pendingCommands.addLast(cmd)
+            _ui.update { it.copy(notice = MuseCommands.describe(cmd) + " — بيتصل بالشاشة…") }
+            connect()
+        }
+    }
+
+    fun rejectCommand() {
+        _ui.update { it.copy(notice = "أمر غير معروف — اترفض.") }
+    }
+
+    private fun flushPendingCommands() {
+        while (pendingCommands.isNotEmpty()) {
+            runCommand(pendingCommands.removeFirst())
+        }
+    }
+
+    private fun runCommand(cmd: MuseCommand) {
+        _ui.update { it.copy(notice = MuseCommands.describe(cmd)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            when (cmd) {
+                is MuseCommand.Key -> repeat(cmd.repeat) {
+                    client?.sendKey(cmd.code)
+                    if (cmd.repeat > 1) delay(250)
+                }
+                is MuseCommand.Open -> client?.openLink(cmd.url)
+                is MuseCommand.Sequence -> cmd.keys.forEach { code ->
+                    client?.sendKey(code)
+                    delay(350)
+                }
+            }
+        }
     }
 
     override fun onCleared() {
