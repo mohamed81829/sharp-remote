@@ -96,12 +96,12 @@ object ChannelStore {
     fun openByName(context: Context, query: String): Pair<Boolean, String> {
         val clean = query.trim()
         if (clean.isEmpty() || clean.length > 80 || clean.any { it.isISOControl() }) {
-            return false to "status=failed invalid channel name"
+            return false to "status=failed اسم القناة غير صالح"
         }
         val read = read(context)
-        if (read.error != null) return false to "status=failed ${read.error}"
+        if (read.error != null) return false to "status=failed الشاشة رفضت قراءة قائمة القنوات أو حصل خطأ: ${read.error}"
         if (read.channels.isEmpty()) {
-            return false to "status=failed no channels in TvContract (tuner may keep its own database)"
+            return false to "status=failed قائمة قنوات الشاشة فاضية عند المساعد؛ التيونر غالبًا حافظ القنوات في قاعدة خاصة"
         }
         return when (val match = ChannelCatalog.match(read.channels, clean)) {
             is ChannelCatalog.Match.Found -> {
@@ -116,16 +116,16 @@ object ChannelStore {
                     true to "status=unknown tuning ${channel.displayName} " +
                         "(number=${channel.displayNumber} id=${channel.id}); awaiting TvView callback"
                 } catch (e: Exception) {
-                    false to "status=failed could not start channel screen: ${e.message}"
+                    false to "status=failed مقدرتش أفتح شاشة القناة: ${e.message}"
                 }
             }
             is ChannelCatalog.Match.Ambiguous -> {
                 val names = match.candidates.take(8)
                     .joinToString(", ") { "${it.displayName} (${it.displayNumber})" }
-                false to "status=failed ambiguous channel name; candidates: $names"
+                false to "status=failed الاسم محتمل أكتر من قناة، حدد الاسم كامل: $names"
             }
             ChannelCatalog.Match.NotFound ->
-                false to "status=failed channel not found: $clean (${read.channels.size} channels known)"
+                false to "status=failed ملقيتش قناة باسم $clean في ${read.channels.size} قناة معروفة للمساعد"
         }
     }
 

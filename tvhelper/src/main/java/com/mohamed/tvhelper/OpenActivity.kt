@@ -3,7 +3,7 @@ package com.mohamed.tvhelper
 import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
+import android.content.Intent
 
 /**
  * Handles helper links with no UI of its own, then finishes:
@@ -59,8 +59,13 @@ class OpenActivity : Activity() {
         } else {
             HelperCore.execute(this, type, decoded)
         }
-        if (!ok || type == "check") {
-            Toast.makeText(this, "مساعد الشاشة: $detail", Toast.LENGTH_LONG).show()
+        if (!ok || type in setOf("check", "channels")) {
+            startActivity(
+                Intent(this, ResultActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(ResultActivity.EXTRA_TITLE, if (ok) "مساعد الشاشة" else "متمش الأمر")
+                    .putExtra(ResultActivity.EXTRA_MESSAGE, detail)
+            )
         }
         finish()
     }

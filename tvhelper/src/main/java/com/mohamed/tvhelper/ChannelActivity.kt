@@ -6,7 +6,6 @@ import android.media.tv.TvContract
 import android.media.tv.TvView
 import android.os.Bundle
 import android.widget.FrameLayout
-import android.widget.Toast
 
 /**
  * Full-screen TvView for one channel. The TvView callback is the only
@@ -55,11 +54,7 @@ class ChannelActivity : Activity() {
                     false, "channel:$channelName",
                     "status=failed video unavailable for $channelName (reason=$reason)"
                 )
-                Toast.makeText(
-                    this@ChannelActivity,
-                    "مساعد الشاشة: القناة مش متاحة دلوقتي",
-                    Toast.LENGTH_LONG
-                ).show()
+                showFailure("القناة $channelName مش متاحة دلوقتي (سبب $reason)")
             }
 
             override fun onConnectionFailed(inputId: String) {
@@ -67,6 +62,7 @@ class ChannelActivity : Activity() {
                     false, "channel:$channelName",
                     "status=failed tuner connection failed for $channelName"
                 )
+                showFailure("الاتصال بالتيونر فشل أثناء فتح $channelName")
             }
 
             override fun onDisconnected(inputId: String) {
@@ -92,6 +88,16 @@ class ChannelActivity : Activity() {
             return
         }
         tune(inputId, channelId)
+    }
+
+    private fun showFailure(message: String) {
+        startActivity(
+            Intent(this, ResultActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(ResultActivity.EXTRA_TITLE, "متمش فتح القناة")
+                .putExtra(ResultActivity.EXTRA_MESSAGE, message)
+        )
+        finish()
     }
 
     private fun tune(inputId: String, channelId: Long) {
