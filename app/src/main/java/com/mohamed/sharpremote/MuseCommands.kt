@@ -32,6 +32,9 @@ import android.view.KeyEvent
  *   sharpremote://check                    helper install/download/SHA state
  *   sharpremote://install                  install prompt for last download
  *   sharpremote://helper/<token>           store TV helper pairing token
+ *   sharpremote://channel/<name>           TV channel by Arabic/English name
+ *   sharpremote://channels/-               count TV channels (list: helper /channels)
+ *   sharpremote://tuning/-                 tuner setup screen (new frequency)
  *   sharpremote://sequence/home,down,down,ok
  *
  * Security: strict allowlist. No arbitrary URLs, no arbitrary key codes,
@@ -241,6 +244,15 @@ object MuseCommands {
                 val query = arg.trim()
                 if (query.length > 100) return null
                 MuseCommand.Open("tvhelper://$host/${Uri.encode(query)}", "Play: $query")
+            }
+            "channel" -> {
+                val name = arg.trim()
+                if (name.isEmpty() || name.length > 80 || name.any { it.isISOControl() }) return null
+                MuseCommand.Open("tvhelper://channel/${Uri.encode(name)}", "قناة: $name")
+            }
+            "channels", "tuning" -> {
+                val label = if (host == "channels") "قائمة القنوات" else "إعداد القنوات والتردد"
+                MuseCommand.Open("tvhelper://$host/-", label)
             }
             "sources", "check", "install" -> {
                 // No argument needed; arg segment is a placeholder ("-").
