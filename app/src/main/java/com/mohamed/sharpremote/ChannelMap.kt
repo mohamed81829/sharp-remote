@@ -16,7 +16,7 @@ object ChannelMap {
         s = s.replace(Regex("[\u064B-\u0652\u0670]"), "")
             .replace('أ','ا').replace('إ','ا').replace('آ','ا')
             .replace('ة','ه').replace('ى','ي').replace('ؤ','و').replace('ئ','ي')
-            .replace(Regex("[^\p{L}\p{N}]+"), " ").trim()
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
             .replace(Regex(" +"), " ")
         return aliases[s] ?: s
     }
