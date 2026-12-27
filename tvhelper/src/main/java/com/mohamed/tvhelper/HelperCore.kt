@@ -11,11 +11,20 @@ import java.util.UUID
 object ResultStore {
     @Volatile var last: JSONObject = JSONObject()
         .put("ok", true).put("action", "none").put("detail", "no command yet")
+        .put("status", "unknown")
         .put("time", 0L)
 
     fun record(ok: Boolean, action: String, detail: String) {
+        val status = when {
+            detail.startsWith("status=confirmed") -> "confirmed"
+            detail.startsWith("status=unknown") -> "unknown"
+            detail.startsWith("status=failed") -> "failed"
+            ok -> "confirmed"
+            else -> "failed"
+        }
         last = JSONObject()
             .put("ok", ok).put("action", action).put("detail", detail)
+            .put("status", status)
             .put("time", System.currentTimeMillis())
     }
 }
@@ -110,6 +119,17 @@ object HelperCore {
                 val sha = sha256.ifEmpty { arg.substringAfter('|', "") }
                 Downloader.start(context, url, sha)
             }
+            "channel" -> ChannelStore.openByName(context, arg)
+            "channels" -> {
+                val json = ChannelStore.channelsJson(context)
+                val count = json.optInt("count")
+                if (json.optBoolean("ok")) {
+                    true to "status=confirmed $count channels; GET /channels for the list"
+                } else {
+                    false to "status=failed ${json.optString("error", "channel read failed")}"
+                }
+            }
+            "tuning", "transponder", "frequency" -> ChannelStore.openTuning(context)
             "check" -> true to checkDetail(context)
             "install" -> Downloader.installLast(context)
             else -> false to "unknown command type: $type"

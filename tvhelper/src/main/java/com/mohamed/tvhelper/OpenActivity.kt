@@ -21,6 +21,9 @@ import android.widget.Toast
  *   tvhelper://sources             unknown-sources permission screen
  *   tvhelper://check               record install/download/SHA state
  *   tvhelper://install             re-open install prompt for last download
+ *   tvhelper://channel/<name>      open a TV channel by Arabic/English name
+ *   tvhelper://channels            count channels (list via GET /channels)
+ *   tvhelper://tuning              tuner setup screen for a new frequency
  * Outcomes are recorded for GET /result; a toast shows failures on the TV.
  */
 class OpenActivity : Activity() {
@@ -42,12 +45,15 @@ class OpenActivity : Activity() {
             "sources" -> "sources"
             "check" -> "check"
             "install" -> "install"
+            "channel" -> "channel"
+            "channels" -> "channels"
+            "tuning" -> "tuning"
             else -> ""
         }
-        val decoded = if (type in setOf("browse", "download", "label", "play", "search", "details")) {
+        val decoded = if (type in setOf("browse", "download", "label", "play", "search", "details", "channel")) {
             Uri.decode(arg)
         } else arg
-        val argOptional = type in setOf("sources", "check", "install")
+        val argOptional = type in setOf("sources", "check", "install", "channels", "tuning")
         val (ok, detail) = if (type.isEmpty() || (decoded.isEmpty() && !argOptional)) {
             false to "unknown helper link"
         } else {

@@ -34,6 +34,7 @@ import kotlin.concurrent.thread
  *   GET  /ping                     -> {"ok":true}            (no token)
  *   GET  /info                     -> model, Android, storage, download
  *   GET  /apps                     -> [{label, package, activity}]
+ *   GET  /channels                 -> TvContract channels (id/name/number/input)
  *   GET  /result                   -> last command outcome + download state
  *   GET  /check                    -> canInstall, download state, SHA state
  *   GET  /command?type=&arg=       -> run a command, returns its result
@@ -176,6 +177,10 @@ class HelperService : Service() {
         return when (path) {
             "/info" -> 200 to info()
             "/apps" -> 200 to JSONObject().put("ok", true).put("apps", appsJson())
+            "/channels" -> {
+                val json = ChannelStore.channelsJson(this)
+                (if (json.optBoolean("ok")) 200 else 422) to json
+            }
             "/result" -> 200 to JSONObject()
                 .put("ok", true)
                 .put("result", ResultStore.last)
@@ -219,7 +224,7 @@ class HelperService : Service() {
             .put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
-            .put("helperVersion", "1.2")
+            .put("helperVersion", "1.3")
             .put("ip", localIp())
             .put("port", PORT)
             .put("storageTotalBytes", stat.totalBytes)

@@ -4,6 +4,8 @@
     <!-- Lets the helper see every installed app so it can match by label,
          including sideloaded apps whose package name we do not know. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Read the TV channel database (names/numbers) for channel-by-name. -->
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -64,8 +66,18 @@
                 <data android:scheme="tvhelper" android:host="sources" />
                 <data android:scheme="tvhelper" android:host="check" />
                 <data android:scheme="tvhelper" android:host="install" />
+                <data android:scheme="tvhelper" android:host="channel" />
+                <data android:scheme="tvhelper" android:host="channels" />
+                <data android:scheme="tvhelper" android:host="tuning" />
             </intent-filter>
         </activity>
+        <!-- Full-screen TvView for channel-by-name; internal only. -->
+        <activity
+            android:name=".ChannelActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
         <service
             android:name=".HelperService"
             android:exported="false"
