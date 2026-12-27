@@ -184,6 +184,13 @@ object ConnectionManager {
 
     // ---------- commands ----------
     fun executeCommand(cmd: MuseCommand) {
+        if (cmd is MuseCommand.SaveChannel) {
+            val map = ChannelMap.decode(prefs.getString("channelMap", null)).toMutableMap()
+            map[ChannelMap.normalize(cmd.name)] = cmd.number
+            prefs.edit().putString("channelMap", ChannelMap.encode(map)).apply()
+            _notice.value = "اتحفظت ${cmd.name} على رقم ${cmd.number} ✅"
+            return
+        }
         if (cmd is MuseCommand.HelperToken) {
             prefs.edit().putString("helperToken", cmd.token).apply()
             _notice.value = "اتحفظ توكن مساعد الشاشة ✅"
@@ -290,7 +297,30 @@ object ConnectionManager {
                             if (step.second > 0) delay(step.second)
                         }
                     }
-                    is MuseCommand.HelperToken -> Unit // handled in executeCommand
+                    is MuseCommand.HelperToken, is MuseCommand.SaveChannel -> Unit
+                    is MuseCommand.ChannelByName -> {
+                        val number = ChannelMap.decode(prefs.getString("channelMap", null))[
+                            ChannelMap.normalize(cmd.name)]
+                        if (number == null) {
+                            // No learned number: TvContract fallback on the
+                            // helper (empty on this Sharp, shows why clearly).
+                            if (!ready()) { enqueue(cmd); ensureConnected(); return@withLock }
+                            client?.openLink("tvhelper://channel/" +
+                                android.net.Uri.encode(cmd.name))
+                            _notice.value = "لسه معرفش رقم ${cmd.name}. قولي رقمها أحفظه."
+                            queryHelperResult("قناة: ${cmd.name}")
+                        } else {
+                            if (!ready()) { enqueue(cmd); ensureConnected(); return@withLock }
+                            client?.openLink("tvhelper://openlabel/Live%20TV")
+                            delay(2500)
+                            for (code in ChannelMap.digitKeys(number)) {
+                                if (!ready()) { enqueue(cmd); ensureConnected(); return@withLock }
+                                client?.sendKey(code); delay(350)
+                            }
+                            client?.sendKey(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+                            _notice.value = "بعت ${cmd.name} رقم $number — أكدلي من الشاشة"
+                        }
+                    }
                     is MuseCommand.Sequence -> {
                         for ((i, code) in cmd.keys.withIndex()) {
                             if (!ready()) {
