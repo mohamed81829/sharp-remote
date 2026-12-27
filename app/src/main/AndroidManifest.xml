@@ -50,6 +50,9 @@
                 <data android:scheme="sharpremote" android:host="sources" />
                 <data android:scheme="sharpremote" android:host="check" />
                 <data android:scheme="sharpremote" android:host="install" />
+                <data android:scheme="sharpremote" android:host="channel" />
+                <data android:scheme="sharpremote" android:host="channels" />
+                <data android:scheme="sharpremote" android:host="tuning" />
             </intent-filter>
         </activity>
     </application>
