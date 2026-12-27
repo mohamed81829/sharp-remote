@@ -1,6 +1,5 @@
 package com.mohamed.tvhelper
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.tv.TvContract
@@ -143,12 +142,8 @@ object ChannelStore {
             emptyList()
         }
         for (input in tuners) {
-            val setup = input.setupActivity ?: continue
-            val component = ComponentName.unflattenFromString(setup) ?: continue
-            val intent = Intent()
-                .setComponent(component)
-                .putExtra(TvInputInfo.EXTRA_INPUT_ID, input.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = input.createSetupIntent() ?: continue
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 context.startActivity(intent)
                 val label = try {
