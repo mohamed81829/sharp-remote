@@ -22,7 +22,7 @@ jobs:
           gradle-version: 8.9
 
       - name: Run TVHelper unit tests
-        run: ./gradlew :tvhelper:testDebugUnitTest
+        run: gradle :tvhelper:testDebugUnitTest
         
 
       - name: Build debug APK
