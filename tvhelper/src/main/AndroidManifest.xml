@@ -47,6 +47,8 @@
         <activity
             android:name=".OpenActivity"
             android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
             android:exported="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -71,6 +73,12 @@
                 <data android:scheme="tvhelper" android:host="tuning" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ResultActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <!-- Full-screen TvView for channel-by-name; internal only. -->
         <activity
             android:name=".ChannelActivity"
