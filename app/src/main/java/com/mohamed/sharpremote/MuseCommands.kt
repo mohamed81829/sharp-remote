@@ -32,7 +32,8 @@ import android.view.KeyEvent
  *   sharpremote://check                    helper install/download/SHA state
  *   sharpremote://install                  install prompt for last download
  *   sharpremote://helper/<token>           store TV helper pairing token
- *   sharpremote://channel/<name>           TV channel by Arabic/English name
+ *   sharpremote://channel/<name>           learned name->number, else TvContract
+ *   sharpremote://savechannel/<name>?number=123  learn channel number
  *   sharpremote://channels/-               count TV channels (list: helper /channels)
  *   sharpremote://tuning/-                 tuner setup screen (new frequency)
  *   sharpremote://sequence/home,down,down,ok
@@ -49,6 +50,8 @@ sealed interface MuseCommand {
     /** Pairing token for the TV helper HTTP service (shown on the TV). */
     data class HelperToken(val token: String) : MuseCommand
     data class Sequence(val keys: List<Int>) : MuseCommand
+    data class SaveChannel(val name: String, val number: Int) : MuseCommand
+    data class ChannelByName(val name: String) : MuseCommand
 }
 
 object MuseCommands {
@@ -248,7 +251,14 @@ object MuseCommands {
             "channel" -> {
                 val name = arg.trim()
                 if (name.isEmpty() || name.length > 80 || name.any { it.isISOControl() }) return null
-                MuseCommand.Open("tvhelper://channel/${Uri.encode(name)}", "قناة: $name")
+                MuseCommand.ChannelByName(name)
+            }
+            "savechannel" -> {
+                val name = arg.trim()
+                val number = uri.getQueryParameter("number")?.toIntOrNull() ?: return null
+                if (name.isEmpty() || name.length > 80 || name.any { it.isISOControl() } ||
+                    !ChannelMap.validNumber(number)) return null
+                MuseCommand.SaveChannel(name, number)
             }
             "channels", "tuning" -> {
                 val label = if (host == "channels") "قائمة القنوات" else "إعداد القنوات والتردد"
@@ -308,5 +318,7 @@ object MuseCommands {
         is MuseCommand.LiveTv -> "أمر Muse: التلفزيون المباشر"
         is MuseCommand.HelperToken -> "أمر Muse: ربط مساعد الشاشة"
         is MuseCommand.Sequence -> "أمر Muse: سلسلة ${cmd.keys.size} أزرار"
+        is MuseCommand.SaveChannel -> "أمر Muse: حفظ قناة ${cmd.name} رقم ${cmd.number}"
+        is MuseCommand.ChannelByName -> "أمر Muse: قناة ${cmd.name}"
     }
 }
