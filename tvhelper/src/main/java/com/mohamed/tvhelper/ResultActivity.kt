@@ -3,11 +3,13 @@ package com.mohamed.tvhelper
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Persistent, readable result screen; a toast is too easy to miss on TV. */
+/** Readable result screen that closes itself so it never blocks later commands. */
 class ResultActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,12 +34,13 @@ class ResultActivity : Activity() {
                 setPadding(0, 36, 0, 36)
             })
             addView(TextView(context).apply {
-                text = "اضغط رجوع للإغلاق"
+                text = "هتقفل لوحدها"
                 textSize = 20f
                 setTextColor(Color.rgb(160, 180, 205))
                 gravity = Gravity.CENTER
             })
         })
+        Handler(Looper.getMainLooper()).postDelayed({ finish() }, 3000)
     }
 
     companion object {

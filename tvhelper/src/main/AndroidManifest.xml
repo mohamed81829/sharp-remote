@@ -63,6 +63,7 @@
                 <data android:scheme="tvhelper" android:host="url" />
                 <data android:scheme="tvhelper" android:host="download" />
                 <data android:scheme="tvhelper" android:host="browse" />
+                <data android:scheme="tvhelper" android:host="browser" />
                 <data android:scheme="tvhelper" android:host="search" />
                 <data android:scheme="tvhelper" android:host="details" />
                 <data android:scheme="tvhelper" android:host="sources" />

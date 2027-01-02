@@ -41,6 +41,7 @@ class OpenActivity : Activity() {
             "search" -> "search"
             "details" -> "details"
             "url", "browse" -> "browse"
+            "browser" -> "browser"
             "download" -> "download"
             "sources" -> "sources"
             "check" -> "check"
@@ -53,7 +54,7 @@ class OpenActivity : Activity() {
         val decoded = if (type in setOf("browse", "download", "label", "play", "search", "details", "channel")) {
             Uri.decode(arg)
         } else arg
-        val argOptional = type in setOf("sources", "check", "install", "channels", "tuning")
+        val argOptional = type in setOf("sources", "check", "install", "channels", "tuning", "browser")
         val (ok, detail) = if (type.isEmpty() || (decoded.isEmpty() && !argOptional)) {
             false to "unknown helper link"
         } else {

@@ -229,6 +229,7 @@ object MuseCommands {
             }
             "open" -> when (val name = arg.lowercase()) {
                 "tv", "livetv", "live_tv" -> MuseCommand.LiveTv
+                "browser" -> MuseCommand.Open("tvhelper://browser/-", "المتصفح")
                 else -> {
                     val canonical = APP_ALIASES[name] ?: name
                     val label = APPS[canonical] ?: return null

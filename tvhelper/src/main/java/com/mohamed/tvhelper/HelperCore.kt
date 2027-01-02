@@ -57,7 +57,8 @@ object HelperCore {
         "release-assets.githubusercontent.com", "raw.githubusercontent.com",
         "play.google.com", "dl.google.com",
         "www.youtube.com", "youtube.com", "www.netflix.com", "netflix.com",
-        "www.shahid.net", "shahid.mbc.net", "www.primevideo.com", "primevideo.com"
+        "www.shahid.net", "shahid.mbc.net", "www.primevideo.com", "primevideo.com",
+        "www.google.com", "google.com", "www.videolan.org", "videolan.org"
     )
 
     private val PACKAGE_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
@@ -106,7 +107,16 @@ object HelperCore {
                 if (label != null) true to "opened settings: $label"
                 else false to "settings section unknown: $arg"
             }
-            "url", "browser", "browse" -> {
+            "browser" -> {
+                if (arg.isBlank() || arg == "-") {
+                    if (openView(context, Uri.parse("https://www.google.com")))
+                        true to "opened browser"
+                    else false to "no browser handled the url"
+                } else if (!isAllowedUrl(arg)) false to "url host not allowlisted"
+                else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
+                else false to "no browser handled the url"
+            }
+            "url", "browse" -> {
                 if (!isAllowedUrl(arg)) false to "url host not allowlisted"
                 else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
                 else false to "no browser handled the url"
