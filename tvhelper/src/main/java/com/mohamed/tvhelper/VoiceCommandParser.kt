@@ -147,7 +147,7 @@ object VoiceCommandParser {
         }
 
         // YouTube search: «دور في يوتيوب على …» / «شغل في يوتيوب …».
-        val ytSearch = Regex("^(?:دور|ابحث|بحث|شغل|افتح)\\s+(?:في\\s+)?يوتيوب\\s+(?:على\\s+)?(.+)$")
+        val ytSearch = Regex("^(?:دور|ابحث|بحث|شغل|افتح)\\s+(?:في\\s+)?يوتيوب\\s+(?:علي\\s+)?(.+)$")
             .find(text)?.groupValues?.get(1)?.trim()
         if (!ytSearch.isNullOrEmpty() && ytSearch !in setOf("ميوزك")) {
             return Command(Kind.YOUTUBE_SEARCH, arg = ytSearch, reply = "بدور في يوتيوب على $ytSearch")
