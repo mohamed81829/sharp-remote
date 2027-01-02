@@ -93,33 +93,33 @@ object HelperCore {
         val result: Pair<Boolean, String> = when (type.lowercase()) {
             "start", "open", "app-name" -> {
                 val label = AppLauncher.open(context, arg)
-                if (label != null) true to "opened $label" else false to "app not found: $arg"
+                if (label != null) true to "launch requested: $label" else false to "app not found: $arg"
             }
             "app", "label", "openlabel" -> {
                 val label = AppLauncher.openByLabel(context, arg)
-                if (label != null) true to "opened $label" else false to "label not found: $arg"
+                if (label != null) true to "launch requested: $label" else false to "label not found: $arg"
             }
             "pkg", "package" -> {
                 val label = openByPackage(context, arg)
-                if (label != null) true to "opened $label" else false to "package not launchable: $arg"
+                if (label != null) true to "launch requested: $label" else false to "package not launchable: $arg"
             }
             "settings" -> {
                 val label = SettingsCatalog.open(context, arg)
-                if (label != null) true to "opened settings: $label"
+                if (label != null) true to "launch requested settings: $label"
                 else false to "settings section unknown: $arg"
             }
             "browser" -> {
                 if (arg.isBlank() || arg == "-") {
                     if (openView(context, Uri.parse("https://www.google.com")))
-                        true to "opened browser"
+                        true to "launch requested browser"
                     else false to "no browser handled the url"
                 } else if (!isAllowedUrl(arg)) false to "url host not allowlisted"
-                else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
+                else if (openView(context, Uri.parse(arg))) true to "launch requested url in browser"
                 else false to "no browser handled the url"
             }
             "url", "browse" -> {
                 if (!isAllowedUrl(arg)) false to "url host not allowlisted"
-                else if (openView(context, Uri.parse(arg))) true to "opened url in browser"
+                else if (openView(context, Uri.parse(arg))) true to "launch requested url in browser"
                 else false to "no browser handled the url"
             }
             "play", "playstore", "search", "details" -> openPlay(context, arg)
@@ -205,7 +205,7 @@ object HelperCore {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
-            true to "opened home"
+            true to "launch requested home"
         } catch (e: Exception) {
             false to "status=failed مقدرتش أرجع للرئيسية: ${e.message}"
         }
@@ -217,23 +217,36 @@ object HelperCore {
             ?: return false to "status=failed خدمة الصوت مش متاحة"
         val steps = (arg.toIntOrNull() ?: 1).coerceIn(1, 10)
         val direction = if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        val before = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         repeat(steps) {
             audio.adjustStreamVolume(
                 AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI
             )
         }
-        return true to if (raise) "volume up x$steps" else "volume down x$steps"
+        val after = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        // Confirm the level really moved; never claim success at the limit.
+        if (after == before) {
+            return false to if (raise) {
+                "status=failed الصوت على آخره أصلًا ($after)"
+            } else {
+                "status=failed الصوت واطي على الآخر أصلًا ($after)"
+            }
+        }
+        return true to "volume $before->$after"
     }
 
     fun toggleMute(context: Context): Pair<Boolean, String> {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return false to "status=failed خدمة الصوت مش متاحة"
+        val before = audio.isStreamMute(AudioManager.STREAM_MUSIC)
         audio.adjustStreamVolume(
             AudioManager.STREAM_MUSIC,
             AudioManager.ADJUST_TOGGLE_MUTE,
             AudioManager.FLAG_SHOW_UI
         )
-        return true to "toggled mute"
+        val after = audio.isStreamMute(AudioManager.STREAM_MUSIC)
+        if (after == before) return false to "status=failed كتم الصوت ما اتغيرش"
+        return true to if (after) "muted" else "unmuted"
     }
 
     fun openByPackage(context: Context, pkg: String): String? {

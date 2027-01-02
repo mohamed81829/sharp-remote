@@ -51,18 +51,20 @@ object VoiceCommandParser {
     )
 
     private val APP_PHRASES: List<Pair<String, Pair<String, String>>> = listOf(
-        "يوتيوب ميوزك" to ("youtubemusic" to "فتحت يوتيوب ميوزك"),
-        "متجر جوجل بلاي" to ("playstore" to "فتحت متجر بلاي"),
-        "متجر بلاي" to ("playstore" to "فتحت متجر بلاي"),
-        "جوجل بلاي" to ("playstore" to "فتحت متجر بلاي"),
-        "لايف تي في" to ("livetv" to "فتحت التلفزيون"),
-        "التلفزيون" to ("livetv" to "فتحت التلفزيون"),
-        "القنوات" to ("livetv" to "فتحت التلفزيون"),
-        "يوتيوب" to ("youtube" to "فتحت يوتيوب"),
-        "نتفليكس" to ("netflix" to "فتحت نتفليكس"),
-        "برايم" to ("prime" to "فتحت برايم فيديو"),
-        "شاهد" to ("shahid" to "فتحت شاهد"),
-        "الوسائط" to ("media" to "فتحت الوسائط")
+        "يوتيوب ميوزك" to ("youtubemusic" to "بعت أمر فتح يوتيوب ميوزك"),
+        "متجر جوجل بلاي" to ("playstore" to "بعت أمر فتح متجر بلاي"),
+        "متجر بلاي" to ("playstore" to "بعت أمر فتح متجر بلاي"),
+        "جوجل بلاي" to ("playstore" to "بعت أمر فتح متجر بلاي"),
+        "لايف تي في" to ("livetv" to "بعت أمر فتح التلفزيون"),
+        "التلفزيون" to ("livetv" to "بعت أمر فتح التلفزيون"),
+        "القنوات" to ("livetv" to "بعت أمر فتح التلفزيون"),
+        "يوتيوب" to ("youtube" to "بعت أمر فتح يوتيوب"),
+        "يوتوب" to ("youtube" to "بعت أمر فتح يوتيوب"),
+        "يو تيوب" to ("youtube" to "بعت أمر فتح يوتيوب"),
+        "نتفليكس" to ("netflix" to "بعت أمر فتح نتفليكس"),
+        "برايم" to ("prime" to "بعت أمر فتح برايم فيديو"),
+        "شاهد" to ("shahid" to "بعت أمر فتح شاهد"),
+        "الوسائط" to ("media" to "بعت أمر فتح الوسائط")
     )
 
     private val NUMBER_WORDS = mapOf(
@@ -138,7 +140,7 @@ object VoiceCommandParser {
                 "رجعني للي كنت بتفرج عليه", "اللي كنت بتفرج عليه"
             )
         ) {
-            return Command(Kind.LAST_CHANNEL, reply = "رجعت لآخر قناة")
+            return Command(Kind.LAST_CHANNEL, reply = "بعت أمر آخر قناة طلبتها")
         }
 
         // Channel list: «اعرض القنوات» / «اقرأ القنوات».
@@ -155,15 +157,15 @@ object VoiceCommandParser {
 
         // Home before back: «ارجع للرئيسية» is home, not back.
         if (text in setOf(
-                "هوم", "home", "الرئيسيه", "الشاشه الرئيسيه", "روح هوم",
-                "ارجع للرئيسيه", "ارجع هوم", "افتح الرئيسيه"
+                "هوم", "home", "الرئيسيه", "الشاشه الرئيسيه", "القائمه الرئيسيه",
+                "روح هوم", "ارجع للرئيسيه", "ارجع هوم", "افتح الرئيسيه", "روح للرئيسيه"
             )
         ) {
-            return Command(Kind.HOME, reply = "رجعت للرئيسية")
+            return Command(Kind.HOME, reply = "بعت أمر الرئيسية")
         }
 
         // Back.
-        if (text in setOf("رجوع", "ارجع", "ورا", "back", "اطلع", "اقفل دي")) {
+        if (text in setOf("رجوع", "ارجع", "ورا", "للخلف", "خلف", "back", "اطلع", "اقفل دي", "اقفل الصفحه دي")) {
             return Command(Kind.BACK, reply = "رجعت")
         }
 
@@ -173,8 +175,8 @@ object VoiceCommandParser {
         }
 
         // Volume, with optional count: «علي الصوت ٣» / «وطي الصوت مرتين».
-        val volumeUp = listOf("علي الصوت", "ارفع الصوت", "زود الصوت", "الصوت اعلي", "علي", "ارفع")
-        val volumeDown = listOf("وطي الصوت", "قلل الصوت", "اخفض الصوت", "انزل بالصوت", "الصوت اوطي", "وطي", "قلل")
+        val volumeUp = listOf("علي الصوت", "ارفع الصوت", "زود الصوت", "كبر الصوت", "الصوت اعلي", "علي", "ارفع", "زود")
+        val volumeDown = listOf("وطي الصوت", "قلل الصوت", "اخفض الصوت", "صغر الصوت", "انزل بالصوت", "الصوت اوطي", "وطي", "قلل", "اخفض")
         if (volumeUp.any { text == it || text.startsWith("$it ") }) {
             val count = parseCount(text)
             return Command(Kind.VOLUME_UP, count = count, reply = "عليت الصوت")
@@ -185,23 +187,23 @@ object VoiceCommandParser {
         }
 
         // Browser.
-        if (text in setOf("افتح المتصفح", "المتصفح", "شغل المتصفح", "افتح متصفح الانترنت")) {
-            return Command(Kind.BROWSER, reply = "فتحت المتصفح")
+        if (text in setOf("افتح المتصفح", "المتصفح", "شغل المتصفح", "افتح متصفح الانترنت", "افتح البراوزر", "البراوزر", "روح للمتصفح")) {
+            return Command(Kind.BROWSER, reply = "بعت أمر فتح المتصفح")
         }
 
         // Tuner / frequency setup screen (manual entry on the TV).
         if (text.contains("تردد") || text in setOf("اعداد القنوات", "بحث عن قنوات", "ابحث عن قنوات")) {
-            return Command(Kind.TUNING, reply = "فتحت إعداد القنوات والتردد")
+            return Command(Kind.TUNING, reply = "بعت أمر فتح إعداد القنوات والتردد")
         }
 
         // Settings, optionally a named section: «افتح إعدادات الواي فاي».
-        if (text.contains("اعدادات") || text in setOf("افتح الواي فاي", "افتح البلوتوث")) {
+        if (text.contains("اعدادات") || text.contains("الضبط") || text in setOf("افتح الواي فاي", "افتح البلوتوث")) {
             for ((phrase, key) in SETTINGS_PHRASES) {
                 if (text.contains(phrase)) {
-                    return Command(Kind.SETTINGS, arg = key, reply = "فتحت الإعدادات")
+                    return Command(Kind.SETTINGS, arg = key, reply = "بعت أمر فتح الإعدادات")
                 }
             }
-            return Command(Kind.SETTINGS, arg = "main", reply = "فتحت الإعدادات")
+            return Command(Kind.SETTINGS, arg = "main", reply = "بعت أمر فتح الإعدادات")
         }
 
         // Explicit channel: «قناة ناشيونال» / «شغل قناة روتانا سينما».
@@ -209,8 +211,8 @@ object VoiceCommandParser {
             .find(text)?.groupValues?.get(1)?.trim()
         if (!channelName.isNullOrEmpty()) {
             return Command(
-                Kind.CHANNEL, arg = channelName, explicit = true,
-                reply = "شغلت قناة $channelName"
+                Kind.CHANNEL, arg = canonicalChannel(channelName), explicit = true,
+                reply = "بدأت تشغيل قناة $channelName، أكد من الشاشة"
             )
         }
 
@@ -226,15 +228,24 @@ object VoiceCommandParser {
         val openTarget = Regex("^(?:افتح|شغل|هات)\\s+(.+)$")
             .find(text)?.groupValues?.get(1)?.trim()
         if (!openTarget.isNullOrEmpty()) {
-            return Command(Kind.APP_LABEL, arg = openTarget, reply = "فتحت $openTarget")
+            return Command(Kind.APP_LABEL, arg = openTarget, reply = "بعت أمر فتح $openTarget")
         }
 
         // Bare short phrase: treat as a channel name («ناشيونال»),
         // with installed-app label as the fallback in VoiceActivity.
         if (text.split(' ').size <= 4) {
-            return Command(Kind.CHANNEL, arg = original, reply = "شغلت قناة $original")
+            val name = canonicalChannel(original)
+            return Command(Kind.CHANNEL, arg = name, reply = "بدأت تشغيل قناة $name، أكد من الشاشة")
         }
         return unknown()
+    }
+
+    /** Common recognizer mishearings of channel names -> canonical spoken name. */
+    fun canonicalChannel(name: String): String = when (normalize(name)) {
+        "ناشونال", "ناشينال", "ناسيونال", "ناشيونال جيوغرافيك", "ناشيونال جيوجرافيك" -> "ناشيونال"
+        "روتانه سينما", "روتانا سينما" -> "روتانا سينما"
+        "سي بي سي", "س بي س" -> "سي بي سي"
+        else -> name.trim()
     }
 
     private fun parseCount(text: String): Int {

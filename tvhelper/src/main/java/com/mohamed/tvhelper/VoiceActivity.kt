@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -38,12 +40,15 @@ class VoiceActivity : Activity() {
     private lateinit var listenButton: Button
     private var recognizer: SpeechRecognizer? = null
     private var listening = false
+    private var pendingAutoStart = false
     private val handler = Handler(Looper.getMainLooper())
     private val finishRunnable = Runnable { finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HelperService.start(this)
+        // Recognizer must run while this screen is visible (Android 11+).
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         statusView = TextView(this).apply {
             text = "الأوامر الصوتية"
@@ -98,16 +103,21 @@ class VoiceActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(column) })
         listenButton.requestFocus()
 
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusView.text = "التعرف على الصوت مش متاح على الشاشة دي"
-            replyView.text = "محتاج خدمة تعرف صوتي ومايك (ريموت بصوت أو مايك USB)."
-            listenButton.isEnabled = false
+        val preflight = preflightProblem()
+        if (preflight != null) {
+            statusView.text = "الأوامر الصوتية مش جاهزة على الشاشة دي"
+            replyView.text = preflight
+            // Keep the button enabled: the user may plug a mic / free the
+            // recognizer and retry without reopening the screen.
             return
         }
+        micWarning()?.let { replyView.text = it }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            startListening()
+            // Start only once the window actually has focus (visible),
+            // which Android 11+ recognizers require.
+            pendingAutoStart = true
         } else {
             statusView.text = "محتاج إذن المايك مرة واحدة"
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
@@ -127,7 +137,66 @@ class VoiceActivity : Activity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingAutoStart) {
+            pendingAutoStart = false
+            startListening()
+        }
+    }
+
+    /**
+     * Hard blockers checked before promising anything: no recognition
+     * service at all, or no microphone input device. The TV mic is often
+     * reserved for Google Assistant, so a Google-only recognizer is a
+     * warning (see micWarning), not a silent failure later.
+     */
+    private fun preflightProblem(): String? {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            return "مفيش خدمة تعرف صوتي على الشاشة، والمايك غالبًا محجوز لجوجل. " +
+                "الأوامر من الريموت شغالة زي ما هي."
+        }
+        val audio = getSystemService(AUDIO_SERVICE) as? AudioManager
+        val hasMic = try {
+            audio?.getDevices(AudioManager.GET_DEVICES_INPUTS)
+                ?.any { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO } == true
+        } catch (_: Exception) {
+            true // cannot tell; let the recognizer try
+        }
+        if (!hasMic) {
+            return "مش شايف مايك متوصل. وصّل مايك USB أو استخدم مايك الريموت، وبعدين دوس «اتكلم»."
+        }
+        return null
+    }
+
+    /** Google-only recognizer: may refuse other apps; warn up front. */
+    private fun micWarning(): String? {
+        val services = try {
+            packageManager.queryIntentServices(
+                Intent("android.speech.RecognitionService"), 0
+            ).map { it.serviceInfo.packageName }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val googleOnly = services.isNotEmpty() && services.all {
+            it.startsWith("com.google.android.googlequicksearchbox") ||
+                it.startsWith("com.google.android.tts") ||
+                it.contains("google")
+        }
+        return if (googleOnly) {
+            "تنبيه: التعرف الصوتي هنا بتاع جوجل، والمايك ممكن يكون محجوز له. " +
+                "لو مسمعش، دي حدود الشاشة مش الأمر."
+        } else null
+    }
+
     private fun startListening() {
+        // SpeechRecognizer must be created/used on the main thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            handler.post { startListening() }
+            return
+        }
         handler.removeCallbacks(finishRunnable)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
@@ -135,8 +204,9 @@ class VoiceActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusView.text = "التعرف على الصوت مش متاح على الشاشة دي"
+        preflightProblem()?.let {
+            statusView.text = "الأوامر الصوتية مش جاهزة على الشاشة دي"
+            replyView.text = it
             return
         }
         val rec = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
@@ -277,13 +347,32 @@ class VoiceActivity : Activity() {
             }
             VoiceCommandParser.Kind.LAST_CHANNEL -> {
                 val last = prefs.getString(KEY_LAST_CHANNEL, "").orEmpty()
-                if (last.isBlank()) {
+                if (!channelListAvailable()) {
+                    showStay("قناة بالاسم متأجلة: قائمة قنوات الشاشة مش متاحة للمساعد دلوقتي.")
+                } else if (last.isBlank()) {
                     showStay("لسه مفيش قناة أخيرة محفوظة. شغّل قناة بالاسم الأول.")
                 } else {
                     runHelper("channel", last, command.reply, saveChannel = last)
                 }
             }
             VoiceCommandParser.Kind.CHANNEL -> {
+                if (!channelListAvailable()) {
+                    // Channel-by-name is deferred until the TV exposes a
+                    // stable channel list; do not guess. A bare phrase may
+                    // still be an installed app, so try that first.
+                    if (!command.explicit) {
+                        val (appOk, _) = HelperCore.execute(this, "label", command.arg)
+                        if (appOk) {
+                            showAndClose("بعت أمر فتح ${command.arg}")
+                            return
+                        }
+                    }
+                    showStay(
+                        "قناة بالاسم متأجلة: قائمة قنوات الشاشة مش متاحة للمساعد دلوقتي. " +
+                            "افتح التلفزيون وقلّب بالريموت، وهنفعّلها لما القائمة تثبت."
+                    )
+                    return
+                }
                 val (ok, detail) = HelperCore.execute(this, "channel", command.arg)
                 if (ok) {
                     prefs.edit().putString(KEY_LAST_CHANNEL, command.arg).apply()
@@ -291,7 +380,7 @@ class VoiceActivity : Activity() {
                 } else if (!command.explicit) {
                     // Bare phrase might be an app label instead of a channel.
                     val (appOk, _) = HelperCore.execute(this, "label", command.arg)
-                    if (appOk) showAndClose("فتحت ${command.arg}")
+                    if (appOk) showAndClose("بعت أمر فتح ${command.arg}")
                     else showStay(cleanDetail(detail))
                 } else {
                     showStay(cleanDetail(detail))
@@ -301,13 +390,18 @@ class VoiceActivity : Activity() {
                 val (ok, detail) = HelperCore.execute(this, "label", command.arg)
                 if (ok) {
                     showAndClose(command.reply)
+                } else if (!channelListAvailable()) {
+                    showStay(
+                        "ملقيتش تطبيق بالاسم ده، وقناة بالاسم متأجلة لحد ما قائمة " +
+                            "قنوات الشاشة تبقى متاحة للمساعد."
+                    )
                 } else {
                     // «افتح ناشيونال» is probably a channel, not an app.
                     val (channelOk, channelDetail) =
                         HelperCore.execute(this, "channel", command.arg)
                     if (channelOk) {
                         prefs.edit().putString(KEY_LAST_CHANNEL, command.arg).apply()
-                        showAndClose("شغلت قناة ${command.arg}")
+                        showAndClose("بدأت تشغيل قناة ${command.arg}، أكد من الشاشة")
                     } else {
                         showStay(cleanDetail(channelDetail).ifBlank { cleanDetail(detail) })
                     }
@@ -336,16 +430,22 @@ class VoiceActivity : Activity() {
                 if (!ok) handler.postDelayed(finishRunnable, 700)
             }
             VoiceCommandParser.Kind.VOLUME_UP ->
-                runHelper("volume_up", command.count.toString(), command.reply)
+                runHelper("volume_up", command.count.toString(), command.reply, showDetail = true)
             VoiceCommandParser.Kind.VOLUME_DOWN ->
-                runHelper("volume_down", command.count.toString(), command.reply)
+                runHelper("volume_down", command.count.toString(), command.reply, showDetail = true)
             VoiceCommandParser.Kind.MUTE ->
-                runHelper("mute", "-", command.reply)
+                runHelper("mute", "-", command.reply, showDetail = true)
         }
     }
 
+    private fun channelListAvailable(): Boolean {
+        val read = ChannelStore.read(this)
+        return read.error == null && read.channels.isNotEmpty()
+    }
+
     private fun runHelper(
-        type: String, arg: String, successReply: String, saveChannel: String? = null
+        type: String, arg: String, successReply: String,
+        saveChannel: String? = null, showDetail: Boolean = false
     ) {
         val (ok, detail) = HelperCore.execute(this, type, arg)
         if (ok) {
@@ -353,7 +453,7 @@ class VoiceActivity : Activity() {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putString(KEY_LAST_CHANNEL, saveChannel).apply()
             }
-            showAndClose(successReply)
+            showAndClose(if (showDetail) "$successReply ($detail)" else successReply)
         } else {
             showStay(cleanDetail(detail))
         }
@@ -361,7 +461,7 @@ class VoiceActivity : Activity() {
 
     /** Success: show the short reply, then close so the TV is unblocked. */
     private fun showAndClose(reply: String) {
-        statusView.text = "تمام"
+        statusView.text = "اتبعت الأمر"
         replyView.text = reply
         handler.removeCallbacks(finishRunnable)
         handler.postDelayed(finishRunnable, 1400)

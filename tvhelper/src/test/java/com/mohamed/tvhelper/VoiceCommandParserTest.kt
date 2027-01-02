@@ -75,6 +75,17 @@ class VoiceCommandParserTest {
         assertEquals(Kind.HELP, parse("تقدر تعمل ايه").kind)
     }
 
+    @Test fun synonymsAndMishearings() {
+        assertEquals(Kind.HOME, parse("القائمة الرئيسية").kind)
+        assertEquals(Kind.BACK, parse("للخلف").kind)
+        assertEquals(Kind.VOLUME_UP, parse("كبر الصوت").kind)
+        assertEquals(Kind.VOLUME_DOWN, parse("صغر الصوت").kind)
+        assertEquals(Kind.BROWSER, parse("افتح البراوزر").kind)
+        assertEquals("youtube", parse("افتح يوتوب").arg)
+        assertEquals("ناشيونال", parse("قناة ناشونال").arg)
+        assertEquals("ناشيونال", VoiceCommandParser.canonicalChannel("ناشينال"))
+    }
+
     @Test fun normalizationDiacriticsAndForms() {
         assertEquals("الاعدادات", VoiceCommandParser.normalize("الإعْدَادَات"))
         assertEquals(Kind.BROWSER, parse("اِفْتَح الْمُتَصَفِّح").kind)

@@ -20,6 +20,8 @@ object ChannelCatalog {
     // Spoken Arabic names for channels whose stored label is often English,
     // and the reverse. Keys and values are compared after normalize().
     private val ALIASES: Map<String, Set<String>> = mapOf(
+        "ناشيونال" to setOf("national geographic", "nat geo", "natgeo"),
+        "ناشونال" to setOf("national geographic", "nat geo", "natgeo"),
         "ناشيونال جيوغرافيك" to setOf("national geographic", "nat geo", "natgeo"),
         "ناشيونال جيوجرافيك" to setOf("national geographic", "nat geo", "natgeo"),
         "روتانا سينما" to setOf("rotana cinema"),

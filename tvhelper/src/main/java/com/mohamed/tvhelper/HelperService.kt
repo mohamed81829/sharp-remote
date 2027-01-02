@@ -256,6 +256,23 @@ class HelperService : Service() {
             .put("voiceAvailable", try {
                 android.speech.SpeechRecognizer.isRecognitionAvailable(this)
             } catch (_: Exception) { false })
+            .put("voiceServices", try {
+                JSONArray(packageManager.queryIntentServices(
+                    Intent("android.speech.RecognitionService"), 0
+                ).map { it.serviceInfo.packageName })
+            } catch (_: Exception) { JSONArray() })
+            .put("microphoneInput", try {
+                val audio = getSystemService(AUDIO_SERVICE)
+                    as? android.media.AudioManager
+                audio?.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)
+                    ?.any { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC ||
+                        it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE ||
+                        it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO } == true
+            } catch (_: Exception) { false })
+            .put("channelsAvailable", try {
+                val read = ChannelStore.read(this)
+                read.error == null && read.channels.isNotEmpty()
+            } catch (_: Exception) { false })
             .put("screenshotReady", ScreenshotService.isReady)
             .put("ip", localIp())
             .put("port", PORT)
