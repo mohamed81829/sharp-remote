@@ -56,6 +56,7 @@
                 <data android:scheme="sharpremote" android:host="savechannel" />
                 <data android:scheme="sharpremote" android:host="channels" />
                 <data android:scheme="sharpremote" android:host="tuning" />
+                <data android:scheme="sharpremote" android:host="screenshot" />
             </intent-filter>
         </activity>
     </application>

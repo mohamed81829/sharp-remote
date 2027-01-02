@@ -37,6 +37,9 @@ import kotlin.concurrent.thread
  *   GET  /channels                 -> TvContract channels (id/name/number/input)
  *   GET  /result                   -> last command outcome + download state
  *   GET  /check                    -> canInstall, download state, SHA state
+ *   GET  /screenshot               -> JPEG of the TV screen (needs the
+ *                                     accessibility service enabled once
+ *                                     by Mohamed; 503 until then)
  *   GET  /command?type=&arg=       -> run a command, returns its result
  *   POST /command {"type","arg"}   -> same, JSON body
  *
@@ -153,19 +156,44 @@ class HelperService : Service() {
             val token = tokenHeader ?: query["token"]
             val authorized = token != null && token == HelperToken.get(this)
 
-            val (code, json) = route(method, path, query, body, authorized)
-            val payload = json.toString().toByteArray(Charsets.UTF_8)
             val out = socket.getOutputStream()
-            val head = "HTTP/1.1 $code\r\nContent-Type: application/json; charset=utf-8\r\n" +
-                "Content-Length: ${payload.size}\r\nConnection: close\r\n\r\n"
-            out.write(head.toByteArray(Charsets.UTF_8))
-            out.write(payload)
+            if (path == "/screenshot") {
+                // Binary route, same token rule as everything but /ping.
+                if (!authorized) {
+                    writeJson(out, 401, JSONObject().put("ok", false).put("error", "bad token"))
+                } else when (val shot = ScreenshotService.capture()) {
+                    is ScreenshotService.Companion.Result.Ok -> {
+                        val head = "HTTP/1.1 200\r\nContent-Type: image/jpeg\r\n" +
+                            "Content-Length: ${shot.jpeg.size}\r\nConnection: close\r\n\r\n"
+                        out.write(head.toByteArray(Charsets.UTF_8))
+                        out.write(shot.jpeg)
+                    }
+                    is ScreenshotService.Companion.Result.Failed -> writeJson(
+                        out,
+                        if (shot.error == "accessibility_not_enabled") 503 else 422,
+                        JSONObject().put("ok", false)
+                            .put("error", shot.error).put("detail", shot.detail)
+                    )
+                }
+                out.flush()
+                return
+            }
+            val (code, json) = route(method, path, query, body, authorized)
+            writeJson(out, code, json)
             out.flush()
         } catch (_: Exception) {
             // One bad request must not kill the server.
         } finally {
             try { socket.close() } catch (_: Exception) {}
         }
+    }
+
+    private fun writeJson(out: java.io.OutputStream, code: Int, json: JSONObject) {
+        val payload = json.toString().toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 $code\r\nContent-Type: application/json; charset=utf-8\r\n" +
+            "Content-Length: ${payload.size}\r\nConnection: close\r\n\r\n"
+        out.write(head.toByteArray(Charsets.UTF_8))
+        out.write(payload)
     }
 
     private fun route(
@@ -224,7 +252,8 @@ class HelperService : Service() {
             .put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
-            .put("helperVersion", "1.3")
+            .put("helperVersion", "1.5")
+            .put("screenshotReady", ScreenshotService.isReady)
             .put("ip", localIp())
             .put("port", PORT)
             .put("storageTotalBytes", stat.totalBytes)

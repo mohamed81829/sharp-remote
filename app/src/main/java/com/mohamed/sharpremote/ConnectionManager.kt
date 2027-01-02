@@ -196,6 +196,11 @@ object ConnectionManager {
             _notice.value = "اتحفظ توكن مساعد الشاشة ✅"
             return
         }
+        if (cmd is MuseCommand.Screenshot) {
+            // LAN HTTP to the helper; does not need the remote link.
+            fetchScreenshot()
+            return
+        }
         if (savedHost() == null) {
             _notice.value = "أمر Muse وصل، بس الشاشة لسه مش مربوطة. اربطها الأول."
             return
@@ -297,7 +302,8 @@ object ConnectionManager {
                             if (step.second > 0) delay(step.second)
                         }
                     }
-                    is MuseCommand.HelperToken, is MuseCommand.SaveChannel -> Unit
+                    is MuseCommand.HelperToken, is MuseCommand.SaveChannel,
+                    is MuseCommand.Screenshot -> Unit
                     is MuseCommand.ChannelByName -> {
                         val number = ChannelMap.decode(prefs.getString("channelMap", null))[
                             ChannelMap.normalize(cmd.name)]
@@ -334,6 +340,103 @@ object ConnectionManager {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Screenshot flow: GET /screenshot from the TV helper (token header),
+     * save the JPEG to Pictures/SharpRemote, then open the share sheet so
+     * Mohamed can send it to Muse in one tap. There is no API that drops
+     * an image straight into the Muse conversation, so the share sheet
+     * (or attaching from the gallery) is the honest last step.
+     */
+    private fun fetchScreenshot() {
+        val tvHost = savedHost()
+        val token = prefs.getString("helperToken", null)
+        if (tvHost == null) {
+            _notice.value = "الشاشة لسه مش مربوطة. اربطها الأول."
+            return
+        }
+        if (token == null) {
+            _notice.value = "توكن مساعد الشاشة مش محفوظ. ابعته لـ Muse مرة واحدة."
+            return
+        }
+        _notice.value = "بطلب صورة من الشاشة…"
+        scope.launch {
+            try {
+                val conn = java.net.URL("http://$tvHost:8765/screenshot")
+                    .openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 4000
+                conn.readTimeout = 10000
+                conn.setRequestProperty("X-Token", token)
+                val code = conn.responseCode
+                if (code != 200) {
+                    val body = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                    conn.disconnect()
+                    val detail = try {
+                        org.json.JSONObject(body).optString("detail")
+                    } catch (_: Exception) { "" }
+                    _notice.value = when (code) {
+                        401 -> "توكن مساعد الشاشة غلط. افتح المساعد على الشاشة وابعت التوكن من جديد."
+                        503 -> detail.ifEmpty {
+                            "خدمة تصوير الشاشة مش مفعّلة على التلفزيون."
+                        }
+                        else -> detail.ifEmpty { "الشاشة رفضت التصوير (كود $code)." }
+                    }
+                    return@launch
+                }
+                val bytes = conn.inputStream.readBytes()
+                conn.disconnect()
+                val uri = saveScreenshot(bytes)
+                if (uri == null) {
+                    _notice.value = "الصورة وصلت بس ما اتحفظتش على الموبايل."
+                    return@launch
+                }
+                _notice.value = "صورة الشاشة اتحفظت في المعرض ✅ ابعتها لـ Muse"
+                shareScreenshot(uri)
+            } catch (_: Exception) {
+                _notice.value =
+                    "ما وصلتش لمساعد الشاشة. اتأكد إن الشاشة شغالة وعلى نفس الواي فاي."
+            }
+        }
+    }
+
+    /** MediaStore insert (no storage permission needed on Android 10+). */
+    private fun saveScreenshot(bytes: ByteArray): android.net.Uri? {
+        val name = "tv-" + java.text.SimpleDateFormat(
+            "yyyyMMdd-HHmmss", java.util.Locale.US
+        ).format(java.util.Date()) + ".jpg"
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                put(
+                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                    "Pictures/SharpRemote"
+                )
+            }
+        }
+        val resolver = appContext.contentResolver
+        val uri = resolver.insert(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+        ) ?: return null
+        resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return null
+        return uri
+    }
+
+    private fun shareScreenshot(uri: android.net.Uri) {
+        try {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "image/jpeg"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(send, "ابعت صورة الشاشة").apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(chooser)
+        } catch (_: Exception) {
+            // Saved already; Mohamed can attach it from the gallery.
         }
     }
 

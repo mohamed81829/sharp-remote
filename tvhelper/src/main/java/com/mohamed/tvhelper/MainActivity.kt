@@ -26,6 +26,14 @@ class MainActivity : Activity() {
             appendLine("توكن الربط: ${HelperToken.get(this@MainActivity)}")
             appendLine("(ابعت التوكن ده لـ Muse مرة واحدة عشان يعرف نتيجة كل أمر)")
             appendLine()
+            if (ScreenshotService.isReady) {
+                appendLine("تصوير الشاشة: مفعّل ✅ Muse يقدر يطلب صورة من الشاشة.")
+            } else {
+                appendLine("تصوير الشاشة: مش مفعّل لسه.")
+                appendLine("فعّله مرة واحدة: الإعدادات ← إمكانية الوصول ← «مساعد الشاشة — تصوير الشاشة» ← تشغيل.")
+                appendLine("بعدها Muse يقدر يشوف الشاشة من غير ما تصوّرها بموبايلك.")
+            }
+            appendLine()
             appendLine("التطبيقات اللي شايفها على الشاشة (${apps.size}):")
             for (app in apps) appendLine("• ${app.label}")
         }

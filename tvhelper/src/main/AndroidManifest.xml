@@ -90,6 +90,21 @@
             android:name=".HelperService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Screenshot for Muse (takeScreenshot, Android 11+). Mohamed
+             enables it once in Settings > Accessibility; the app cannot
+             enable it itself. Captures only on token-protected request. -->
+        <service
+            android:name=".ScreenshotService"
+            android:exported="true"
+            android:label="مساعد الشاشة — تصوير الشاشة"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

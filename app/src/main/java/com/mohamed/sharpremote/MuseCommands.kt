@@ -36,6 +36,10 @@ import android.view.KeyEvent
  *   sharpremote://savechannel/<name>?number=123  learn channel number
  *   sharpremote://channels/-               count TV channels (list: helper /channels)
  *   sharpremote://tuning/-                 tuner setup screen (new frequency)
+ *   sharpremote://screenshot/-             photo of the TV screen: fetched
+ *                                          from the helper, saved to the
+ *                                          gallery, share sheet opened so
+ *                                          Mohamed can send it to Muse
  *   sharpremote://sequence/home,down,down,ok
  *
  * Security: strict allowlist. No arbitrary URLs, no arbitrary key codes,
@@ -52,6 +56,8 @@ sealed interface MuseCommand {
     data class Sequence(val keys: List<Int>) : MuseCommand
     data class SaveChannel(val name: String, val number: Int) : MuseCommand
     data class ChannelByName(val name: String) : MuseCommand
+    /** Fetch a screenshot from the TV helper over the LAN. */
+    data object Screenshot : MuseCommand
 }
 
 object MuseCommands {
@@ -260,6 +266,7 @@ object MuseCommands {
                     !ChannelMap.validNumber(number)) return null
                 MuseCommand.SaveChannel(name, number)
             }
+            "screenshot" -> MuseCommand.Screenshot
             "channels", "tuning" -> {
                 val label = if (host == "channels") "قائمة القنوات" else "إعداد القنوات والتردد"
                 MuseCommand.Open("tvhelper://$host/-", label)
@@ -320,5 +327,6 @@ object MuseCommands {
         is MuseCommand.Sequence -> "أمر Muse: سلسلة ${cmd.keys.size} أزرار"
         is MuseCommand.SaveChannel -> "أمر Muse: حفظ قناة ${cmd.name} رقم ${cmd.number}"
         is MuseCommand.ChannelByName -> "أمر Muse: قناة ${cmd.name}"
+        is MuseCommand.Screenshot -> "أمر Muse: صورة من الشاشة"
     }
 }
