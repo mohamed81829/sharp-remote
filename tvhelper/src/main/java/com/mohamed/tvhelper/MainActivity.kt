@@ -1,9 +1,12 @@
 package com.mohamed.tvhelper
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -21,6 +24,7 @@ class MainActivity : Activity() {
             appendLine("مساعد الشاشة شغّال ✅")
             appendLine("بيستقبل أوامر من الريموت: فتح أي تطبيق بالاسم، وفتح أقسام الإعدادات،")
             appendLine("وفتح متجر Play والمتصفح وتنزيل البرامج (التثبيت بتأكيدك).")
+            appendLine("وفيه أوامر صوتية بالعربي من الزرار اللي تحت: هوم، علي الصوت، افتح المتصفح، قناة بالاسم.")
             appendLine()
             appendLine("عنوان التحكم على الشبكة: http://${HelperService.localIp()}:${HelperService.PORT}")
             appendLine("توكن الربط: ${HelperToken.get(this@MainActivity)}")
@@ -45,6 +49,36 @@ class MainActivity : Activity() {
             gravity = Gravity.START
             setPadding(64, 48, 64, 48)
         }
-        setContentView(ScrollView(this).apply { addView(view) })
+        val voiceButton = Button(this).apply {
+            text = "الأوامر الصوتية"
+            textSize = 24f
+            isFocusable = true
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, VoiceActivity::class.java))
+            }
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(18, 18, 24))
+            addView(
+                ScrollView(this@MainActivity).apply { addView(view) },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                )
+            )
+            addView(
+                voiceButton,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = 16
+                    bottomMargin = 32
+                }
+            )
+        }
+        setContentView(root)
+        voiceButton.requestFocus()
     }
 }

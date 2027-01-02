@@ -2,6 +2,7 @@ package com.mohamed.tvhelper
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import org.json.JSONObject
 import java.net.URL
@@ -129,6 +130,25 @@ object HelperCore {
                 val sha = sha256.ifEmpty { arg.substringAfter('|', "") }
                 Downloader.start(context, url, sha)
             }
+            "home" -> openHome(context)
+            "back" -> {
+                if (ScreenshotService.performGlobalBack()) true to "went back"
+                else false to "status=failed خدمة مساعد الشاشة مش مفعّلة في إمكانية الوصول، فمقدرش أضغط رجوع بره شاشة الأوامر"
+            }
+            "volume_up" -> adjustVolume(context, arg, raise = true)
+            "volume_down" -> adjustVolume(context, arg, raise = false)
+            "mute" -> toggleMute(context)
+            "voice" -> {
+                try {
+                    context.startActivity(
+                        Intent(context, VoiceActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    true to "opened voice commands"
+                } catch (e: Exception) {
+                    false to "status=failed مقدرتش أفتح شاشة الأوامر الصوتية: ${e.message}"
+                }
+            }
             "channel" -> ChannelStore.openByName(context, arg)
             "channels" -> {
                 val json = ChannelStore.channelsJson(context)
@@ -176,6 +196,44 @@ object HelperCore {
             "download=${download.optString("state")} " +
             "file=${download.optString("file")} " +
             "shaVerified=${download.optBoolean("shaVerified")}"
+    }
+
+    /** Home screen, via the standard HOME intent. */
+    fun openHome(context: Context): Pair<Boolean, String> {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            true to "opened home"
+        } catch (e: Exception) {
+            false to "status=failed مقدرتش أرجع للرئيسية: ${e.message}"
+        }
+    }
+
+    /** Volume steps (arg = count, clamped 1..10) with the TV volume UI. */
+    fun adjustVolume(context: Context, arg: String, raise: Boolean): Pair<Boolean, String> {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return false to "status=failed خدمة الصوت مش متاحة"
+        val steps = (arg.toIntOrNull() ?: 1).coerceIn(1, 10)
+        val direction = if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        repeat(steps) {
+            audio.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI
+            )
+        }
+        return true to if (raise) "volume up x$steps" else "volume down x$steps"
+    }
+
+    fun toggleMute(context: Context): Pair<Boolean, String> {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return false to "status=failed خدمة الصوت مش متاحة"
+        audio.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            AudioManager.ADJUST_TOGGLE_MUTE,
+            AudioManager.FLAG_SHOW_UI
+        )
+        return true to "toggled mute"
     }
 
     fun openByPackage(context: Context, pkg: String): String? {

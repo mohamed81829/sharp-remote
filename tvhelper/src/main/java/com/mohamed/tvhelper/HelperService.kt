@@ -252,7 +252,10 @@ class HelperService : Service() {
             .put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
-            .put("helperVersion", "1.5")
+            .put("helperVersion", "1.7")
+            .put("voiceAvailable", try {
+                android.speech.SpeechRecognizer.isRecognitionAvailable(this)
+            } catch (_: Exception) { false })
             .put("screenshotReady", ScreenshotService.isReady)
             .put("ip", localIp())
             .put("port", PORT)

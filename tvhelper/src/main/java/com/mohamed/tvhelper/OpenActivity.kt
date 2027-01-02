@@ -24,6 +24,7 @@ import android.content.Intent
  *   tvhelper://channel/<name>      open a TV channel by Arabic/English name
  *   tvhelper://channels            count channels (list via GET /channels)
  *   tvhelper://tuning              tuner setup screen for a new frequency
+ *   tvhelper://voice               Arabic voice-command screen
  * Outcomes are recorded for GET /result; a toast shows failures on the TV.
  */
 class OpenActivity : Activity() {
@@ -49,12 +50,13 @@ class OpenActivity : Activity() {
             "channel" -> "channel"
             "channels" -> "channels"
             "tuning" -> "tuning"
+            "voice" -> "voice"
             else -> ""
         }
         val decoded = if (type in setOf("browse", "download", "label", "play", "search", "details", "channel")) {
             Uri.decode(arg)
         } else arg
-        val argOptional = type in setOf("sources", "check", "install", "channels", "tuning", "browser")
+        val argOptional = type in setOf("sources", "check", "install", "channels", "tuning", "browser", "voice")
         val (ok, detail) = if (type.isEmpty() || (decoded.isEmpty() && !argOptional)) {
             false to "unknown helper link"
         } else {

@@ -14,12 +14,24 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Install prompt only: Mohamed confirms every install on the TV. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Voice commands: mic only while the voice screen is listening. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Package visibility for the speech-recognition service (API 30+). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
         android:required="false" />
 
     <application
@@ -72,8 +84,16 @@
                 <data android:scheme="tvhelper" android:host="channel" />
                 <data android:scheme="tvhelper" android:host="channels" />
                 <data android:scheme="tvhelper" android:host="tuning" />
+                <data android:scheme="tvhelper" android:host="voice" />
             </intent-filter>
         </activity>
+        <!-- Arabic voice commands (SpeechRecognizer); internal entry
+             from MainActivity or tvhelper://voice/- via OpenActivity. -->
+        <activity
+            android:name=".VoiceActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".ResultActivity"
             android:excludeFromRecents="true"

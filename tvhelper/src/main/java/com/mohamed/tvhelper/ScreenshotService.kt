@@ -53,6 +53,14 @@ class ScreenshotService : AccessibilityService() {
 
         val isReady: Boolean get() = instance != null
 
+        /**
+         * Global BACK for voice commands, through the same accessibility
+         * service Mohamed already enabled for screenshots. Still never
+         * reads screen content; returns false until the service is on.
+         */
+        fun performGlobalBack(): Boolean =
+            instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true
+
         sealed interface Result {
             data class Ok(val jpeg: ByteArray) : Result
             data class Failed(val error: String, val detail: String) : Result
