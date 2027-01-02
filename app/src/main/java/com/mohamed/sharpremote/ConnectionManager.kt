@@ -394,9 +394,10 @@ object ConnectionManager {
                 }
                 _notice.value = "صورة الشاشة اتحفظت في المعرض ✅ ابعتها لـ Muse"
                 shareScreenshot(uri)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 _notice.value =
-                    "ما وصلتش لمساعد الشاشة. اتأكد إن الشاشة شغالة وعلى نفس الواي فاي."
+                    "ما وصلتش لمساعد الشاشة (${e.javaClass.simpleName}: ${e.message}). " +
+                    "اتأكد إن الشاشة شغالة وعلى نفس الواي فاي."
             }
         }
     }
